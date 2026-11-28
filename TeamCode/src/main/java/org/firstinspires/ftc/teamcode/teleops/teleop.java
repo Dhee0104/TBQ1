@@ -1,0 +1,99 @@
+package org.firstinspires.ftc.teamcode.teleops;
+
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.Servo;
+
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.teamcode.subsystems.turret;
+import org.firstinspires.ftc.teamcode.subsystems.flywheel;
+import org.firstinspires.ftc.teamcode.subsystems.intake;
+import org.firstinspires.ftc.teamcode.subsystems.gate;
+import org.firstinspires.ftc.teamcode.subsystems.drivetrain; // Uncomment when ready
+
+@TeleOp(name = "Main Competition TeleOp", group = "Competition")
+public class teleop extends OpMode {
+
+    private turret tur;
+    private drivetrain dt;
+    private gate gate;
+    private flywheel shooter;
+    private intake intake;
+
+    @Override
+    public void init() {
+        Servo tur1 = hardwareMap.get(Servo.class, "tur1");
+        Servo tur2 = hardwareMap.get(Servo.class, "tur2");
+        tur = new turret(tur1, tur2);
+        tur.init();
+
+         dt = new drivetrain(hardwareMap);
+         dt.init(new Pose2D(DistanceUnit.INCH,-48, -60, AngleUnit.RADIANS,Math.PI));
+
+         DcMotorEx fly = hardwareMap.get(DcMotorEx.class, "fly");
+         shooter = new flywheel(fly, .0005,0,.00003,.00018);
+
+         Servo gat = hardwareMap.get(Servo.class, "gate");
+         gate = new gate(gat);
+
+         DcMotorEx intk = hardwareMap.get(DcMotorEx.class, "in");
+         intake = new intake(intk);
+
+        telemetry.addData("Status", "TeleOp Initialized & Ready");
+        telemetry.update();
+    }
+
+    @Override
+    public void init_loop() {
+        // Optional: Run tasks while waiting for the match to start
+    }
+
+    @Override
+    public void start() {
+        // Executed once when the driver hits PLAY
+    }
+
+    @Override
+    public void loop() {
+        // ==========================================
+        // 1. DRIVETRAIN CONTROLS (GamePad 1)
+        // ==========================================
+        Pose2D robotPose = dt.getPose();
+        Pose2D goalPose = robotPose.getX(DistanceUnit.INCH)<0?new Pose2D(DistanceUnit.INCH, -18,-12,AngleUnit.RADIANS,0):new Pose2D(DistanceUnit.INCH, 18,-12,AngleUnit.RADIANS,0);
+        double drive = -gamepad1.left_stick_y;
+        double strafe = gamepad1.left_stick_x;
+        double turn = gamepad1.right_stick_x;
+
+         dt.loop(drive, strafe, turn, false);
+        double distance = Math.hypot(
+                goalPose.getX(DistanceUnit.INCH) - robotPose.getX(DistanceUnit.INCH),
+                goalPose.getY(DistanceUnit.INCH) - robotPose.getY(DistanceUnit.INCH)
+        );
+        shooter.loop(distance);
+        intake.loop(true,false);
+        tur.loop(robotPose,goalPose);
+
+        gate.loop(gamepad1.right_trigger>.5);
+
+
+
+
+        // ==========================================
+        // 3. TELEMETRY DASHBOARD
+        // ==========================================
+        telemetry.addLine("=== MATCH TELEMETRY ===");
+        telemetry.addData("Turret Current Angle", "%.1f deg", tur.getCurrentTargetAngle());
+        telemetry.update();
+    }
+
+    @Override
+    public void stop() {
+        // Safe shutdown actions
+        tur.end();
+        // drivetrain.end();
+    }
+}

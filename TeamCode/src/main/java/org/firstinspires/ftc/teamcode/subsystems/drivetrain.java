@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 public class drivetrain {
     private final DcMotorEx leftFront, rightFront, leftBack, rightBack;
@@ -31,7 +32,7 @@ public class drivetrain {
     /**
      * Call in OpMode init()
      */
-    public void init() {
+    public void init(Pose2D initPose) {
         // Brake mode ensures precise positioning when joysticks are released
         leftFront.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         rightFront.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -46,6 +47,7 @@ public class drivetrain {
         // Recalibrate IMU and reset position to origin (0, 0)
         pinpoint.recalibrateIMU();
         pinpoint.resetPosAndIMU();
+        pinpoint.setPosition(initPose);
     }
 
     /**
@@ -92,6 +94,8 @@ public class drivetrain {
     }
 
     // --- Position and Velocity Getters for Turret Shoot-on-the-Move ---
+
+    public  Pose2D getPose(){return  pinpoint.getPosition();}
 
     public double getX(DistanceUnit unit) {
         return pinpoint.getPosition().getX(unit);

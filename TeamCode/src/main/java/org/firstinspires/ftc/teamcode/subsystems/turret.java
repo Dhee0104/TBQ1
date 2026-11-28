@@ -2,6 +2,8 @@ package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 public class turret {
     private final Servo servo1;
@@ -16,9 +18,9 @@ public class turret {
     private static final double CENTER_ANGLE_DEG = 180.0; // Facing -X (0.5 servo pos)
 
     // Prevents 355° whip-around jitter when aiming near 0° (+X)
-    private static final double HYSTERESIS_BUFFER_DEG = 10.0;
+    private static final double HYSTERESIS_BUFFER_DEG = 5;
 
-    public Turret(Servo servo1, Servo servo2) {
+    public turret(Servo servo1, Servo servo2) {
         this.servo1 = servo1;
         this.servo2 = servo2;
     }
@@ -72,6 +74,14 @@ public class turret {
         servo2.setPosition(servoPosition);
     }
 
+    public void loop(Pose2D robotPose, Pose2D goalPose) {
+        double dX = goalPose.getX(DistanceUnit.INCH) - robotPose.getX(DistanceUnit.INCH);
+        double dY = goalPose.getY(DistanceUnit.INCH) - robotPose.getY(DistanceUnit.INCH);
+        double robotHeadingRad = robotPose.getHeading(AngleUnit.RADIANS);
+
+        double targetAngle = calculateTargetAngle(dX, dY, robotHeadingRad);
+        setAngle(targetAngle);
+    }
     public void end() {
         setAngle(CENTER_ANGLE_DEG);
     }
