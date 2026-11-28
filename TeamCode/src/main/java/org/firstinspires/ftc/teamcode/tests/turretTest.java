@@ -43,6 +43,22 @@ public class turretTest extends OpMode {
         if (gamepad1.dpadLeftWasPressed()) {
             testGoalX -= stepSize;
         }
+        if (gamepad1.aWasPressed()) {
+            testGoalY = -10;
+            testGoalX = 0;
+        }
+        if (gamepad1.bWasPressed()) {
+            testGoalY = 0;
+            testGoalX = 10;
+        }
+        if (gamepad1.xWasPressed()) {
+            testGoalY = 0;
+            testGoalX = -10;
+        }
+        if (gamepad1.yWasPressed()) {
+            testGoalY = 10;
+            testGoalX = 0;
+        }
 
         // 2. Assume Robot is fixed at (0,0) facing 0 radians (straight ahead)
         double robotX = 0.0;
