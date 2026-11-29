@@ -34,9 +34,15 @@ public class flywheel {
      * Populate calibration points: Key = Distance (inches), Value = Target RPM
      */
     private void setupLookupTable() {
-        distanceToVelocityTable.put(24.0, 1500.0); // At 24 inches -> target 1500 RPM
-        distanceToVelocityTable.put(48.0, 2500.0); // At 48 inches -> target 2500 RPM
-        distanceToVelocityTable.put(72.0, 3500.0); // At 72 inches -> target 3500 RPM
+        distanceToVelocityTable.put(24.0, 1500.0);
+        distanceToVelocityTable.put(48.0, 2500.0);
+        distanceToVelocityTable.put(72.0, 3500.0);
+        distanceToVelocityTable.put(24.0, 1500.0);
+        distanceToVelocityTable.put(48.0, 2500.0);
+        distanceToVelocityTable.put(72.0, 3500.0);
+        distanceToVelocityTable.put(24.0, 1500.0);
+        distanceToVelocityTable.put(48.0, 2500.0);
+        distanceToVelocityTable.put(72.0, 3500.0);
     }
 
     /**

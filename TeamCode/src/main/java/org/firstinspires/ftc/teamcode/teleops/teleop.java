@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.teamcode.subsystems.flowermech;
 import org.firstinspires.ftc.teamcode.subsystems.turret;
 import org.firstinspires.ftc.teamcode.subsystems.flywheel;
 import org.firstinspires.ftc.teamcode.subsystems.intake;
@@ -23,6 +24,8 @@ public class teleop extends OpMode {
     private gate gate;
     private flywheel shooter;
     private intake intake;
+    private flowermech flowermech;
+
 
     @Override
     public void init() {
@@ -31,11 +34,16 @@ public class teleop extends OpMode {
         tur = new turret(tur1, tur2);
         tur.init();
 
+        Servo flo1 = hardwareMap.get(Servo.class, "flol");
+        Servo flo2 = hardwareMap.get(Servo.class, "flor");
+         flowermech = new flowermech(flo1, flo2);
+        flowermech.init();
+
          dt = new drivetrain(hardwareMap);
          dt.init(new Pose2D(DistanceUnit.INCH,-48, -60, AngleUnit.RADIANS,Math.PI));
 
          DcMotorEx fly = hardwareMap.get(DcMotorEx.class, "fly");
-         shooter = new flywheel(fly, .0005,0,.00003,.00018);
+         shooter = new flywheel(fly, .0005,0,.00000,.00022);
 
          Servo gat = hardwareMap.get(Servo.class, "gate");
          gate = new gate(gat);
@@ -78,6 +86,15 @@ public class teleop extends OpMode {
         tur.loop(robotPose,goalPose);
 
         gate.loop(gamepad1.right_trigger>.5);
+
+        boolean isDown = false;
+        if(gamepad1.leftTriggerWasPressed()){
+            isDown = true;
+        }
+        if(gamepad1.leftBumperWasPressed()){
+            isDown = false;
+        }
+        flowermech.loop(isDown);
 
 
 

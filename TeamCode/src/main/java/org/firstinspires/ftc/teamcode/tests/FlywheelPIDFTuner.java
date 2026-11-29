@@ -1,10 +1,14 @@
 package org.firstinspires.ftc.teamcode.tests;
 
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.arcrobotics.ftclib.controller.PIDFController;
+
+import org.firstinspires.ftc.teamcode.subsystems.intake;
 
 /**
  - =====================================================================
@@ -23,16 +27,20 @@ import com.arcrobotics.ftclib.controller.PIDFController;
 public class FlywheelPIDFTuner extends OpMode {
 
     private DcMotorEx motor;
+    private DcMotorEx intakemotr;
+
     private PIDFController pidfController;
+
+    private intake in;
 
     private static final double TICKS_PER_REV = 28; // GoBILDA 1:1
 
     // Tuning Parameters
     private double targetRPM = 2500.0;
-    private double kp = 0.000;
+    private double kp = 0.0005;
     private double ki = 0.0;
     private double kd = 0.0;
-    private double kf = 0.0002;
+    private double kf = 0.00022;
 
     // Motor state toggle
     private boolean motorEnabled = false;
@@ -44,14 +52,20 @@ public class FlywheelPIDFTuner extends OpMode {
     // Magnitude step sizes
     private final double[] magnitudes = {0.00001, 0.0001, 0.001, 0.01, 0.1, 1.0};
     private int magnitudeIndex = 2; // Starts at 0.001
+    boolean intakeonoff = false;
 
     @Override
     public void init() {
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+
         motor = hardwareMap.get(DcMotorEx.class, "flywheelMotor");
         motor.setDirection(DcMotor.Direction.FORWARD);
 
         motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+
+        intakemotr = hardwareMap.get(DcMotorEx.class,"in");
+         in = new intake(intakemotr);
 
         pidfController = new PIDFController(kp, ki, kd, kf);
 
@@ -86,6 +100,15 @@ public class FlywheelPIDFTuner extends OpMode {
             pidfController.reset();
         }
 
+        if(gamepad1.xWasPressed()){
+            intakeonoff = true;
+        }
+        if(gamepad1.yWasPressed()){
+            intakeonoff=false;
+        }
+        in.loop(intakeonoff,false);
+
+
         // 5. Telemetry Dashboard with High Precision Formatting
         telemetry.addLine("=== SINGLE MOTOR FLYWHEEL TUNER ===");
         telemetry.addData("Motor Status", motorEnabled ? "RUNNING" : "STOPPED (Press A)");
@@ -105,6 +128,9 @@ public class FlywheelPIDFTuner extends OpMode {
         telemetry.addLine("CONTROLS: Triggers = Adjust RPM | A = Start | B = Stop");
         telemetry.addLine("          DPad L/R = Select Gain | DPad U/D = Change Magnitude");
         telemetry.addLine("          Bumpers = Subtract (-) / Add (+) Magnitude");
+        telemetry.addData("Target RPM", targetRPM);
+        telemetry.addData("Current RPM",  currentRPM);
+        telemetry.update();
     }
 
     @Override
@@ -119,6 +145,7 @@ public class FlywheelPIDFTuner extends OpMode {
         if (gamepad1.bWasPressed()) {
             motorEnabled = false;
         }
+
 
         if (gamepad1.rightTriggerWasPressed()) {
             targetRPM += 50;

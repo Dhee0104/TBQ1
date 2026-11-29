@@ -12,9 +12,9 @@ public class turret {
     private double currentTargetAngleDeg = 180.0;
 
     // Axon 355-degree servo limits
-    private static final double MAX_SERVO_RANGE_DEG = 355.0;
-    private static final double MIN_ANGLE_DEG = 2.5;
-    private static final double MAX_ANGLE_DEG = 357.5;
+    private static final double MAX_SERVO_RANGE_DEG = 360;
+    private static final double MIN_ANGLE_DEG = 0;
+    private static final double MAX_ANGLE_DEG = 360;
     private static final double CENTER_ANGLE_DEG = 180.0; // Facing -X (0.5 servo pos)
 
     // Prevents 355° whip-around jitter when aiming near 0° (+X)
@@ -66,7 +66,7 @@ public class turret {
 
         // 3. Map to servo position [0.0, 1.0] where 180° = 0.5
         double offsetFromCenter = clampedAngle - CENTER_ANGLE_DEG;
-        double servoPosition = 0.5 + (offsetFromCenter / MAX_SERVO_RANGE_DEG);
+        double servoPosition = 0.5 - (offsetFromCenter / MAX_SERVO_RANGE_DEG);
 
         servoPosition = Math.max(0.0, Math.min(1.0, servoPosition));
 

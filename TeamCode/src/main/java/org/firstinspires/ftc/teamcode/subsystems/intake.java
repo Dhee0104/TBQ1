@@ -6,8 +6,8 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 public class intake {
     private final DcMotorEx motor;
 
-    private double intakePower = 0.8;
-    private double outtakePower = -0.8;
+    private double intakePower = 1;
+    private double outtakePower = -1;
 
     public intake(DcMotorEx motor) {
         this.motor = motor;
