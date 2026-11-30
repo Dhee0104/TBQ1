@@ -7,8 +7,8 @@ public class gate {
 
     // Default servo positions (values range from 0.0 to 1.0)
     // Adjust these numbers based on how your physical gate linkage is mounted.
-    private double closedPosition = 0.0;
-    private double openPosition = 1.0;
+    private double closedPosition = 0.5;
+    private double openPosition = 0.4;
 
     public gate(Servo servo) {
         this.servo = servo;

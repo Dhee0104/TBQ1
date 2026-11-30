@@ -14,10 +14,10 @@ public class drivetrain {
 
     public drivetrain(HardwareMap hardwareMap) {
         // 1. Initialize Motors
-        leftFront = hardwareMap.get(DcMotorEx.class, "leftFront");
-        rightFront = hardwareMap.get(DcMotorEx.class, "rightFront");
-        leftBack = hardwareMap.get(DcMotorEx.class, "leftBack");
-        rightBack = hardwareMap.get(DcMotorEx.class, "rightBack");
+        leftFront = hardwareMap.get(DcMotorEx.class, "fl");
+        rightFront = hardwareMap.get(DcMotorEx.class, "fr");
+        leftBack = hardwareMap.get(DcMotorEx.class, "bl");
+        rightBack = hardwareMap.get(DcMotorEx.class, "br");
 
         // Set motor directions (invert left or right depending on your chassis build)
         leftFront.setDirection(DcMotor.Direction.REVERSE);
@@ -26,7 +26,7 @@ public class drivetrain {
         rightBack.setDirection(DcMotor.Direction.FORWARD);
 
         // 2. Initialize Pinpoint Odometry Computer (configured as "pinpoint" in Driver Station)
-        pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+        pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pin");
     }
 
     /**
@@ -42,11 +42,11 @@ public class drivetrain {
         // Configure Pinpoint pods and mounting offsets (values in mm)
         pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
         pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.FORWARD);
-        pinpoint.setOffsets(0.0, -4.0, DistanceUnit.CM); // Adjust X and Y offsets relative to robot center
+        pinpoint.setOffsets(-3.25, -3.375, DistanceUnit.INCH); // Adjust X and Y offsets relative to robot center
 
         // Recalibrate IMU and reset position to origin (0, 0)
         pinpoint.recalibrateIMU();
-        pinpoint.resetPosAndIMU();
+
         pinpoint.setPosition(initPose);
     }
 

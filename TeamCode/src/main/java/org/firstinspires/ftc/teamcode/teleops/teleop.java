@@ -34,22 +34,22 @@ public class teleop extends OpMode {
         tur = new turret(tur1, tur2);
         tur.init();
 
-        Servo flo1 = hardwareMap.get(Servo.class, "flol");
-        Servo flo2 = hardwareMap.get(Servo.class, "flor");
-         flowermech = new flowermech(flo1, flo2);
-        flowermech.init();
+//        Servo flo1 = hardwareMap.get(Servo.class, "flol");
+//        Servo flo2 = hardwareMap.get(Servo.class, "flor");
+//         flowermech = new flowermech(flo1, flo2);
+//        flowermech.init();
 
-         dt = new drivetrain(hardwareMap);
-         dt.init(new Pose2D(DistanceUnit.INCH,-48, -60, AngleUnit.RADIANS,Math.PI));
+        dt = new drivetrain(hardwareMap);
+        dt.init(new Pose2D(DistanceUnit.INCH,-48, 0, AngleUnit.RADIANS,Math.PI/2));
 
-         DcMotorEx fly = hardwareMap.get(DcMotorEx.class, "fly");
-         shooter = new flywheel(fly, .0005,0,.00000,.00022);
+        DcMotorEx fly = hardwareMap.get(DcMotorEx.class, "fly");
+        shooter = new flywheel(fly, .011,0,.00000,.00025);
 
-         Servo gat = hardwareMap.get(Servo.class, "gate");
-         gate = new gate(gat);
+        Servo gat = hardwareMap.get(Servo.class, "gate");
+        gate = new gate(gat);
 
-         DcMotorEx intk = hardwareMap.get(DcMotorEx.class, "in");
-         intake = new intake(intk);
+        DcMotorEx intk = hardwareMap.get(DcMotorEx.class, "in");
+        intake = new intake(intk);
 
         telemetry.addData("Status", "TeleOp Initialized & Ready");
         telemetry.update();
@@ -71,12 +71,12 @@ public class teleop extends OpMode {
         // 1. DRIVETRAIN CONTROLS (GamePad 1)
         // ==========================================
         Pose2D robotPose = dt.getPose();
-        Pose2D goalPose = robotPose.getX(DistanceUnit.INCH)<0?new Pose2D(DistanceUnit.INCH, -18,-12,AngleUnit.RADIANS,0):new Pose2D(DistanceUnit.INCH, 18,-12,AngleUnit.RADIANS,0);
+        Pose2D goalPose = robotPose.getX(DistanceUnit.INCH)<0?new Pose2D(DistanceUnit.INCH, -10,-12,AngleUnit.RADIANS,0):new Pose2D(DistanceUnit.INCH, 18,-12,AngleUnit.RADIANS,0);
         double drive = -gamepad1.left_stick_y;
         double strafe = gamepad1.left_stick_x;
         double turn = gamepad1.right_stick_x;
 
-         dt.loop(drive, strafe, turn, false);
+        dt.loop(drive, strafe, turn, false);
         double distance = Math.hypot(
                 goalPose.getX(DistanceUnit.INCH) - robotPose.getX(DistanceUnit.INCH),
                 goalPose.getY(DistanceUnit.INCH) - robotPose.getY(DistanceUnit.INCH)
@@ -94,15 +94,19 @@ public class teleop extends OpMode {
         if(gamepad1.leftBumperWasPressed()){
             isDown = false;
         }
-        flowermech.loop(isDown);
-
-
+//        flowermech.loop(isDown);
 
 
         // ==========================================
         // 3. TELEMETRY DASHBOARD
         // ==========================================
         telemetry.addLine("=== MATCH TELEMETRY ===");
+        telemetry.addData("Robot X (in)", "%.1f", robotPose.getX(DistanceUnit.INCH));
+        telemetry.addData("Robot Y (in)", "%.1f", robotPose.getY(DistanceUnit.INCH));
+        telemetry.addData("Robot Heading (deg)", "%.1f", Math.toDegrees(robotPose.getHeading(AngleUnit.RADIANS)));
+        telemetry.addData("Goal X (in)", "%.1f", goalPose.getX(DistanceUnit.INCH));
+        telemetry.addData("Goal Y (in)", "%.1f", goalPose.getY(DistanceUnit.INCH));
+        telemetry.addData("Distance to Goal (in)", "%.1f", distance);
         telemetry.addData("Turret Current Angle", "%.1f deg", tur.getCurrentTargetAngle());
         telemetry.update();
     }

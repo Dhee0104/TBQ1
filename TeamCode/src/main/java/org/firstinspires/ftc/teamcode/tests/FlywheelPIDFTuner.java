@@ -37,10 +37,10 @@ public class FlywheelPIDFTuner extends OpMode {
 
     // Tuning Parameters
     private double targetRPM = 2500.0;
-    private double kp = 0.0005;
+    private double kp = 0.011;
     private double ki = 0.0;
     private double kd = 0.0;
-    private double kf = 0.00022;
+    private double kf = 0.00025;
 
     // Motor state toggle
     private boolean motorEnabled = false;
