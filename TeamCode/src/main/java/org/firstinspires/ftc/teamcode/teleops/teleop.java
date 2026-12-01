@@ -104,7 +104,7 @@ public class teleop extends OpMode {
         );
         shooter.loop(distance);
         intake.loop(true,false);
-        tur.loop(robotPose,goalPose);
+        double pos = tur.loop(robotPose,goalPose);
 
         gate.loop(gamepad1.right_trigger>.5);
 
@@ -129,6 +129,7 @@ public class teleop extends OpMode {
         telemetry.addData("Goal Y (in)", "%.1f", goalPose.getY(DistanceUnit.INCH));
         telemetry.addData("Distance to Goal (in)", "%.1f", distance);
         telemetry.addData("Turret Current Angle", "%.1f deg", tur.getCurrentTargetAngle());
+        telemetry.addData("Turret Current pos:", pos);
         telemetry.addData("Loop Time", "%.2f ms (%.0f Hz)", loopTimeMs, loopHz);
         telemetry.update();
     }

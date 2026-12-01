@@ -74,13 +74,14 @@ public class turret {
         servo2.setPosition(servoPosition);
     }
 
-    public void loop(Pose2D robotPose, Pose2D goalPose) {
+    public double loop(Pose2D robotPose, Pose2D goalPose) {
         double dX = goalPose.getX(DistanceUnit.INCH) - robotPose.getX(DistanceUnit.INCH);
         double dY = goalPose.getY(DistanceUnit.INCH) - robotPose.getY(DistanceUnit.INCH);
         double robotHeadingRad = robotPose.getHeading(AngleUnit.RADIANS);
 
         double targetAngle = calculateTargetAngle(dX, dY, robotHeadingRad);
         setAngle(targetAngle);
+        return servo1.getPosition();
     }
     public void end() {
         setAngle(CENTER_ANGLE_DEG);
