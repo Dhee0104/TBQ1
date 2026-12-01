@@ -2,13 +2,17 @@ package org.firstinspires.ftc.teamcode.tests;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.arcrobotics.ftclib.controller.PIDFController;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.subsystems.intake;
+
+import java.util.List;
 
 /**
  - =====================================================================
@@ -53,6 +57,9 @@ public class FlywheelPIDFTuner extends OpMode {
     private final double[] magnitudes = {0.00001, 0.0001, 0.001, 0.01, 0.1, 1.0};
     private int magnitudeIndex = 2; // Starts at 0.001
     boolean intakeonoff = false;
+    List<LynxModule> allHubs;
+
+    private ElapsedTime loopTimer = new ElapsedTime();
 
     @Override
     public void init() {
@@ -71,6 +78,11 @@ public class FlywheelPIDFTuner extends OpMode {
 
         telemetry.addData("Status", "Initialized. Press A to Start, B to Stop.");
         telemetry.update();
+
+        allHubs = hardwareMap.getAll(LynxModule.class);
+        for (LynxModule module : allHubs) {
+            module.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
+        }
     }
 
     @Override
@@ -81,6 +93,12 @@ public class FlywheelPIDFTuner extends OpMode {
     @Override
     public void loop() {
         // 1. Handle Gamepad Inputs using SDK 10.3+ native methods
+        double loopTimeMs = loopTimer.milliseconds();
+        loopTimer.reset();
+        double loopHz = (loopTimeMs > 0) ? (1000.0 / loopTimeMs) : 0;
+        for (LynxModule hub : allHubs) {
+            hub.clearBulkCache();
+        }
         handleInputs();
 
         // 2. Update controller gains live
@@ -106,7 +124,7 @@ public class FlywheelPIDFTuner extends OpMode {
         if(gamepad1.yWasPressed()){
             intakeonoff=false;
         }
-        in.loop(intakeonoff,false);
+        double cur = in.loop(intakeonoff,false);
 
 
         // 5. Telemetry Dashboard with High Precision Formatting
@@ -130,6 +148,8 @@ public class FlywheelPIDFTuner extends OpMode {
         telemetry.addLine("          Bumpers = Subtract (-) / Add (+) Magnitude");
         telemetry.addData("Target RPM", targetRPM);
         telemetry.addData("Current RPM",  currentRPM);
+        telemetry.addData("intake current",  cur);
+        telemetry.addData("Loop Time", "%.2f ms (%.0f Hz)", loopTimeMs, loopHz);
         telemetry.update();
     }
 

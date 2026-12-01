@@ -1,10 +1,12 @@
 package org.firstinspires.ftc.teamcode.teleops;
 
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -16,6 +18,8 @@ import org.firstinspires.ftc.teamcode.subsystems.intake;
 import org.firstinspires.ftc.teamcode.subsystems.gate;
 import org.firstinspires.ftc.teamcode.subsystems.drivetrain; // Uncomment when ready
 
+import java.util.List;
+
 @TeleOp(name = "Main Competition TeleOp", group = "Competition")
 public class teleop extends OpMode {
 
@@ -25,6 +29,11 @@ public class teleop extends OpMode {
     private flywheel shooter;
     private intake intake;
     private flowermech flowermech;
+
+    List<LynxModule> allHubs;
+
+    private ElapsedTime loopTimer = new ElapsedTime();
+
 
 
     @Override
@@ -53,6 +62,12 @@ public class teleop extends OpMode {
 
         telemetry.addData("Status", "TeleOp Initialized & Ready");
         telemetry.update();
+
+        allHubs = hardwareMap.getAll(LynxModule.class);
+
+        for (LynxModule module : allHubs) {
+            module.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
+        }
     }
 
     @Override
@@ -67,6 +82,12 @@ public class teleop extends OpMode {
 
     @Override
     public void loop() {
+        double loopTimeMs = loopTimer.milliseconds();
+        loopTimer.reset();
+        double loopHz = (loopTimeMs > 0) ? (1000.0 / loopTimeMs) : 0;
+        for (LynxModule hub : allHubs) {
+            hub.clearBulkCache();
+        }
         // ==========================================
         // 1. DRIVETRAIN CONTROLS (GamePad 1)
         // ==========================================
@@ -108,6 +129,7 @@ public class teleop extends OpMode {
         telemetry.addData("Goal Y (in)", "%.1f", goalPose.getY(DistanceUnit.INCH));
         telemetry.addData("Distance to Goal (in)", "%.1f", distance);
         telemetry.addData("Turret Current Angle", "%.1f deg", tur.getCurrentTargetAngle());
+        telemetry.addData("Loop Time", "%.2f ms (%.0f Hz)", loopTimeMs, loopHz);
         telemetry.update();
     }
 

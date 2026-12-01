@@ -3,6 +3,8 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+
 public class intake {
     private final DcMotorEx motor;
 
@@ -29,7 +31,7 @@ public class intake {
      * @param isIntaking  True when the button to pull items in is pressed
      * @param isReversing True when the button to push items out is pressed
      */
-    public void loop(boolean isIntaking, boolean isReversing) {
+    public double loop(boolean isIntaking, boolean isReversing) {
         if (isIntaking) {
             motor.setPower(intakePower);
         } else if (isReversing) {
@@ -37,6 +39,7 @@ public class intake {
         } else {
             motor.setPower(0.0);
         }
+        return motor.getCurrent(CurrentUnit.AMPS);
     }
 
     /**
