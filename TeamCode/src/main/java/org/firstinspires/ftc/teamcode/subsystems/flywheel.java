@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.arcrobotics.ftclib.controller.PIDFController;
-
 import org.firstinspires.ftc.teamcode.InterpolatingTreeMap;
 
 public class flywheel {
@@ -12,15 +11,21 @@ public class flywheel {
     private final PIDFController pidfController;
     private final InterpolatingTreeMap distanceToVelocityTable;
 
-    private static final double TICKS_PER_REV = 28; // GoBILDA 1:1 (Update if using a different motor)
+    private static final double TICKS_PER_REV = 28.0; // GoBILDA 1:1
+    // Pre-calculate conversion factor to replace division with multiplication in the loop
+    private static final double SECONDS_PER_MINUTE = 60.0;
+    private static final double RPM_CONVERSION_FACTOR = SECONDS_PER_MINUTE / TICKS_PER_REV;
 
     private double targetRPM = 0.0;
     private double currentRPM = 0.0;
     private double powerOutput = 0.0;
-// default kp .0005 kd .00003 kf .00018
+
+    // Power caching to prevent flooding the USB bus every loop cycle
+    private double lastPowerOutput = -999.0;
+
     public flywheel(DcMotorEx motor, double kp, double ki, double kd, double kf) {
         this.motor = motor;
-        this.motor.setDirection(DcMotor.Direction.FORWARD); // Adjust if your motor spins backward
+        this.motor.setDirection(DcMotor.Direction.FORWARD);
 
         // Initialize FTCLib PIDF Controller
         this.pidfController = new PIDFController(kp, ki, kd, kf);
@@ -39,7 +44,6 @@ public class flywheel {
         distanceToVelocityTable.put(48.0, 3250.0);
         distanceToVelocityTable.put(60.0, 3800.0);
         distanceToVelocityTable.put(72.0, 4500.0);
-
     }
 
     /**
@@ -49,6 +53,7 @@ public class flywheel {
         motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         pidfController.reset();
+        lastPowerOutput = -999.0;
     }
 
     /**
@@ -60,15 +65,18 @@ public class flywheel {
         // 1. Look up target RPM from our lookup table based on distance
         targetRPM = distanceToVelocityTable.getInterpolated(distance);
 
-        // 2. Read native motor velocity (ticks/sec) and convert to RPM
+        // 2. Read native motor velocity (ticks/sec) and convert to RPM using pre-multiplication
         double ticksPerSec = motor.getVelocity();
-        currentRPM = (ticksPerSec * 60.0) / TICKS_PER_REV;
+        currentRPM = ticksPerSec * RPM_CONVERSION_FACTOR;
 
         // 3. Calculate PIDF output
         powerOutput = pidfController.calculate(currentRPM, targetRPM);
 
-        // 4. Apply power to the motor
-        motor.setPower(powerOutput);
+        // 4. Apply power to the motor only if the change exceeds a tiny delta (reduces USB bus traffic)
+        if (Math.abs(powerOutput - lastPowerOutput) > 0.001) {
+            motor.setPower(powerOutput);
+            lastPowerOutput = powerOutput;
+        }
     }
 
     /**
@@ -76,6 +84,7 @@ public class flywheel {
      */
     public void end() {
         motor.setPower(0);
+        lastPowerOutput = -999.0;
     }
 
     // Getters for telemetry debugging

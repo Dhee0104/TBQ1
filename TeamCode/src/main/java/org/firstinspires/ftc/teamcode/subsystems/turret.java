@@ -1,32 +1,40 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
+
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 public class turret {
-    private final Servo servo1;
-    private final Servo servo2;
+    private final ServoImplEx servo1;
+    private final ServoImplEx servo2;
 
     private double currentTargetAngleDeg = 180.0;
+    private double lastServoPos = -1.0;
 
-    // Axon 355-degree servo limits
-    private static final double MAX_SERVO_RANGE_DEG = 360;
-    private static final double MIN_ANGLE_DEG = 0;
-    private static final double MAX_ANGLE_DEG = 360;
-    private static final double CENTER_ANGLE_DEG = 180.0; // Facing -X (0.5 servo pos)
-
-    // Prevents 355° whip-around jitter when aiming near 0° (+X)
-    private static final double HYSTERESIS_BUFFER_DEG = 5;
+    private static final double MAX_SERVO_RANGE_DEG = 360.0;
+    private static final double CENTER_ANGLE_DEG = 180.0;
 
     public turret(Servo servo1, Servo servo2) {
-        this.servo1 = servo1;
-        this.servo2 = servo2;
+        // Cast standard Servos to ServoImplEx to unlock advanced PWM control
+        this.servo1 = (ServoImplEx) servo1;
+        this.servo2 = (ServoImplEx) servo2;
+
+        // Configure 500µs to 2500µs pulse width range for extended-range servos (like Axons)
+        PwmControl.PwmRange pwmRange = new PwmControl.PwmRange(500, 2500);
+        this.servo1.setPwmRange(pwmRange);
+        this.servo2.setPwmRange(pwmRange);
+
+        // Ensure PWM output is enabled
+        this.servo1.setPwmEnable();
+        this.servo2.setPwmEnable();
     }
 
     public void init() {
-        setAngle(CENTER_ANGLE_DEG); // Points toward -X (180°)
+        setAngle(CENTER_ANGLE_DEG); // Points toward 180° (0.5)
     }
 
     public double calculateTargetAngle(double dX, double dY, double robotHeadingRad) {
@@ -37,41 +45,26 @@ public class turret {
         return (relativeDeg + 360.0) % 360.0;
     }
 
-    /**
-     * Commands the turret to a robot-relative angle [0, 360) with front-deadzone hysteresis.
-     */
     public void setAngle(double angleDeg) {
         // 1. Wrap incoming angle into [0, 360)
         double wrappedAngle = ((angleDeg % 360.0) + 360.0) % 360.0;
+        this.currentTargetAngleDeg = wrappedAngle;
 
-        // 2. Hysteresis check near the 0° (+X) blind spot
-        // Check if target is within ±HYSTERESIS_BUFFER_DEG of 0° (e.g., 350° to 360° or 0° to 10°)
-        boolean isNearFrontDeadzone = (wrappedAngle < HYSTERESIS_BUFFER_DEG) ||
-                (wrappedAngle > (360.0 - HYSTERESIS_BUFFER_DEG));
+        // 2. Map to servo position [0.0, 1.0] where 180° = 0.5, 0° = 1.0, 360° = 0.0
+        double servoPosition = 0.5 - ((wrappedAngle - CENTER_ANGLE_DEG) / MAX_SERVO_RANGE_DEG);
 
-        double clampedAngle;
-        if (isNearFrontDeadzone) {
-            // Stay pinned to whichever side the turret is currently on
-            if (this.currentTargetAngleDeg < CENTER_ANGLE_DEG) {
-                clampedAngle = MIN_ANGLE_DEG; // Hold left limit (2.5°)
-            } else {
-                clampedAngle = MAX_ANGLE_DEG; // Hold right limit (357.5°)
-            }
-        } else {
-            // Normal operation outside the front buffer
-            clampedAngle = Math.max(MIN_ANGLE_DEG, Math.min(MAX_ANGLE_DEG, wrappedAngle));
+        // 3. Clamp between 0.05 and 1.0 to prevent hardware glitching at the absolute ends
+        servoPosition = Math.max(0.00, Math.min(1.0, servoPosition));
+
+        writeServoPosition(servoPosition);
+    }
+
+    private void writeServoPosition(double pos) {
+        if (Math.abs(pos - lastServoPos) > 0.0005) {
+            servo1.setPosition(pos);
+            servo2.setPosition(pos);
+            lastServoPos = pos;
         }
-
-        this.currentTargetAngleDeg = clampedAngle;
-
-        // 3. Map to servo position [0.0, 1.0] where 180° = 0.5
-        double offsetFromCenter = clampedAngle - CENTER_ANGLE_DEG;
-        double servoPosition = 0.5 - (offsetFromCenter / MAX_SERVO_RANGE_DEG);
-
-        servoPosition = Math.max(0.0, Math.min(1.0, servoPosition));
-
-        servo1.setPosition(servoPosition);
-        servo2.setPosition(servoPosition);
     }
 
     public double loop(Pose2D robotPose, Pose2D goalPose) {
@@ -81,8 +74,9 @@ public class turret {
 
         double targetAngle = calculateTargetAngle(dX, dY, robotHeadingRad);
         setAngle(targetAngle);
-        return servo1.getPosition();
+        return lastServoPos;
     }
+
     public void end() {
         setAngle(CENTER_ANGLE_DEG);
     }

@@ -33,6 +33,7 @@ public class teleop extends OpMode {
     List<LynxModule> allHubs;
 
     private ElapsedTime loopTimer = new ElapsedTime();
+    private ElapsedTime telemetryTimer = new ElapsedTime();
 
 
 
@@ -80,58 +81,63 @@ public class teleop extends OpMode {
         // Executed once when the driver hits PLAY
     }
 
+
+
     @Override
     public void loop() {
         double loopTimeMs = loopTimer.milliseconds();
         loopTimer.reset();
         double loopHz = (loopTimeMs > 0) ? (1000.0 / loopTimeMs) : 0;
+
+        // Clear bulk cache ONCE at the start of the loop
         for (LynxModule hub : allHubs) {
             hub.clearBulkCache();
         }
+
         // ==========================================
         // 1. DRIVETRAIN CONTROLS (GamePad 1)
         // ==========================================
+        // Fetch robot pose ONCE per loop cycle to prevent redundant USB/I2C queries
         Pose2D robotPose = dt.getPose();
-        Pose2D goalPose = robotPose.getX(DistanceUnit.INCH)<0?new Pose2D(DistanceUnit.INCH, -10,-12,AngleUnit.RADIANS,0):new Pose2D(DistanceUnit.INCH, 18,-12,AngleUnit.RADIANS,0);
+        Pose2D goalPose = robotPose.getX(DistanceUnit.INCH) < 0
+                ? new Pose2D(DistanceUnit.INCH, -10, -12, AngleUnit.RADIANS, 0)
+                : new Pose2D(DistanceUnit.INCH, 18, -12, AngleUnit.RADIANS, 0);
+
         double drive = -gamepad1.left_stick_y;
         double strafe = gamepad1.left_stick_x;
         double turn = gamepad1.right_stick_x;
 
         dt.loop(drive, strafe, turn, false);
+
         double distance = Math.hypot(
                 goalPose.getX(DistanceUnit.INCH) - robotPose.getX(DistanceUnit.INCH),
                 goalPose.getY(DistanceUnit.INCH) - robotPose.getY(DistanceUnit.INCH)
         );
+
         shooter.loop(distance);
-        intake.loop(true,false);
-        double pos = tur.loop(robotPose,goalPose);
+        intake.loop(true, false);
+        double pos = tur.loop(robotPose, goalPose);
 
-        gate.loop(gamepad1.right_trigger>.5);
-
-        boolean isDown = false;
-        if(gamepad1.leftTriggerWasPressed()){
-            isDown = true;
-        }
-        if(gamepad1.leftBumperWasPressed()){
-            isDown = false;
-        }
-//        flowermech.loop(isDown);
-
+        gate.loop(gamepad1.right_trigger > .5);
 
         // ==========================================
-        // 3. TELEMETRY DASHBOARD
+        // 2. TELEMETRY DASHBOARD (Throttled to 10Hz / every 100ms)
         // ==========================================
-        telemetry.addLine("=== MATCH TELEMETRY ===");
-        telemetry.addData("Robot X (in)", "%.1f", robotPose.getX(DistanceUnit.INCH));
-        telemetry.addData("Robot Y (in)", "%.1f", robotPose.getY(DistanceUnit.INCH));
-        telemetry.addData("Robot Heading (deg)", "%.1f", Math.toDegrees(robotPose.getHeading(AngleUnit.RADIANS)));
-        telemetry.addData("Goal X (in)", "%.1f", goalPose.getX(DistanceUnit.INCH));
-        telemetry.addData("Goal Y (in)", "%.1f", goalPose.getY(DistanceUnit.INCH));
-        telemetry.addData("Distance to Goal (in)", "%.1f", distance);
-        telemetry.addData("Turret Current Angle", "%.1f deg", tur.getCurrentTargetAngle());
-        telemetry.addData("Turret Current pos:", pos);
-        telemetry.addData("Loop Time", "%.2f ms (%.0f Hz)", loopTimeMs, loopHz);
-        telemetry.update();
+        // Throttling telemetry prevents Wi-Fi packet congestion and drastically speeds up loop times
+        if (telemetryTimer.milliseconds() > 100) {
+            telemetry.addLine("=== MATCH TELEMETRY ===");
+            telemetry.addData("Robot X (in)", "%.1f", robotPose.getX(DistanceUnit.INCH));
+            telemetry.addData("Robot Y (in)", "%.1f", robotPose.getY(DistanceUnit.INCH));
+            telemetry.addData("Robot Heading (deg)", "%.1f", Math.toDegrees(robotPose.getHeading(AngleUnit.RADIANS)));
+            telemetry.addData("Goal X (in)", "%.1f", goalPose.getX(DistanceUnit.INCH));
+            telemetry.addData("Goal Y (in)", "%.1f", goalPose.getY(DistanceUnit.INCH));
+            telemetry.addData("Distance to Goal (in)", "%.1f", distance);
+            telemetry.addData("Turret Current Angle", "%.1f deg", tur.getCurrentTargetAngle());
+            telemetry.addData("Turret Current pos:", pos);
+            telemetry.addData("Loop Time", "%.2f ms (%.0f Hz)", loopTimeMs, loopHz);
+            telemetry.update();
+            telemetryTimer.reset();
+        }
     }
 
     @Override

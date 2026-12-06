@@ -12,6 +12,16 @@ public class drivetrain {
     private final DcMotorEx leftFront, rightFront, leftBack, rightBack;
     private final GoBildaPinpointDriver pinpoint;
 
+    // Caching fields to eliminate object allocations (GC pressure) and redundant queries
+    private Pose2D cachedPose = new Pose2D(DistanceUnit.INCH, 0, 0, AngleUnit.RADIANS, 0);
+    private double cachedHeadingRad = 0.0;
+
+    // Motor power caching to prevent flooding the USB bus every loop
+    private double lastLF = -999.0;
+    private double lastLB = -999.0;
+    private double lastRF = -999.0;
+    private double lastRB = -999.0;
+
     public drivetrain(HardwareMap hardwareMap) {
         // 1. Initialize Motors
         leftFront = hardwareMap.get(DcMotorEx.class, "fl");
@@ -19,58 +29,49 @@ public class drivetrain {
         leftBack = hardwareMap.get(DcMotorEx.class, "bl");
         rightBack = hardwareMap.get(DcMotorEx.class, "br");
 
-        // Set motor directions (invert left or right depending on your chassis build)
         leftFront.setDirection(DcMotor.Direction.REVERSE);
         leftBack.setDirection(DcMotor.Direction.REVERSE);
         rightFront.setDirection(DcMotor.Direction.FORWARD);
         rightBack.setDirection(DcMotor.Direction.FORWARD);
 
-        // 2. Initialize Pinpoint Odometry Computer (configured as "pinpoint" in Driver Station)
+        // 2. Initialize Pinpoint Odometry Computer
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pin");
     }
 
-    /**
-     * Call in OpMode init()
-     */
     public void init(Pose2D initPose) {
-        // Brake mode ensures precise positioning when joysticks are released
         leftFront.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         rightFront.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         leftBack.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         rightBack.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        // Configure Pinpoint pods and mounting offsets (values in mm)
         pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
         pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.FORWARD);
-        pinpoint.setOffsets(-3.25, -3.375, DistanceUnit.INCH); // Adjust X and Y offsets relative to robot center
+        pinpoint.setOffsets(-76.74502, -82.61208, DistanceUnit.MM);
 
-        // Recalibrate IMU and reset position to origin (0, 0)
+
         pinpoint.recalibrateIMU();
-
         pinpoint.setPosition(initPose);
+
+        // Prime the cache immediately upon init
+        pinpoint.update();
+        cachedPose = pinpoint.getPosition();
+        cachedHeadingRad = cachedPose.getHeading(AngleUnit.RADIANS);
     }
 
-    /**
-     * Call repeatedly in OpMode loop()
-     *
-     * @param drive        Forward/Backward joystick input
-     * @param strafe       Left/Right sideways joystick input
-     * @param turn         Rotation joystick input
-     * @param fieldCentric True for field-centric driving using Pinpoint heading
-     */
     public void loop(double drive, double strafe, double turn, boolean fieldCentric) {
-        // CRITICAL: Must call update() every loop to refresh sensor data
+        // 1. Update odometry sensor ONCE per loop cycle and cache the result
         pinpoint.update();
-
-        double robotHeading = pinpoint.getHeading(AngleUnit.RADIANS);
+        cachedPose = pinpoint.getPosition();
+        cachedHeadingRad = cachedPose.getHeading(AngleUnit.RADIANS);
 
         double rotX = strafe;
         double rotY = drive;
 
         if (fieldCentric) {
-            // Rotate movement vector by robot heading for field-centric control
-            rotX = strafe * Math.cos(-robotHeading) - drive * Math.sin(-robotHeading);
-            rotY = strafe * Math.sin(-robotHeading) + drive * Math.cos(-robotHeading);
+            double cos = Math.cos(-cachedHeadingRad);
+            double sin = Math.sin(-cachedHeadingRad);
+            rotX = strafe * cos - drive * sin;
+            rotY = strafe * sin + drive * cos;
         }
 
         // Mecanum kinematics mixing
@@ -80,10 +81,15 @@ public class drivetrain {
         double frontRightPower = (rotY - rotX - turn) / denominator;
         double backRightPower  = (rotY + rotX - turn) / denominator;
 
-        leftFront.setPower(frontLeftPower);
-        leftBack.setPower(backLeftPower);
-        rightFront.setPower(frontRightPower);
-        rightBack.setPower(backRightPower);
+        // 2. Set motor powers only when values change to minimize USB traffic
+        setMotorPowers(frontLeftPower, backLeftPower, frontRightPower, backRightPower);
+    }
+
+    private void setMotorPowers(double lf, double lb, double rf, double rb) {
+        if (Math.abs(lf - lastLF) > 0.001) { leftFront.setPower(lf); lastLF = lf; }
+        if (Math.abs(lb - lastLB) > 0.001) { leftBack.setPower(lb); lastLB = lb; }
+        if (Math.abs(rf - lastRF) > 0.001) { rightFront.setPower(rf); lastRF = rf; }
+        if (Math.abs(rb - lastRB) > 0.001) { rightBack.setPower(rb); lastRB = rb; }
     }
 
     public void end() {
@@ -91,29 +97,32 @@ public class drivetrain {
         rightFront.setPower(0);
         leftBack.setPower(0);
         rightBack.setPower(0);
+        lastLF = lastLB = lastRF = lastRB = -999.0;
     }
 
-    // --- Position and Velocity Getters for Turret Shoot-on-the-Move ---
+    // --- Optimized Getters returning cached data without instantiating new objects ---
 
-    public  Pose2D getPose(){return  pinpoint.getPosition();}
+    public Pose2D getPose() {
+        return cachedPose;
+    }
 
     public double getX(DistanceUnit unit) {
-        return pinpoint.getPosition().getX(unit);
+        return cachedPose.getX(unit);
     }
 
     public double getY(DistanceUnit unit) {
-        return pinpoint.getPosition().getY(unit);
+        return cachedPose.getY(unit);
     }
 
     public double getHeading(AngleUnit unit) {
-        return pinpoint.getHeading(unit);
+        return cachedPose.getHeading(unit);
     }
 
     public double getVelocityX(DistanceUnit unit) {
-        return pinpoint.getVelX(unit); // Inches per second
+        return pinpoint.getVelX(unit);
     }
 
     public double getVelocityY(DistanceUnit unit) {
-        return pinpoint.getVelY(unit); // Inches per second
+        return pinpoint.getVelY(unit);
     }
 }
