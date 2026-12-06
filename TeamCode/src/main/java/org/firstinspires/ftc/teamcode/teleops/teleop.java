@@ -6,6 +6,8 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.ServoImplEx;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -39,21 +41,17 @@ public class teleop extends OpMode {
 
     @Override
     public void init() {
-        Servo tur1 = hardwareMap.get(Servo.class, "tur1");
-        Servo tur2 = hardwareMap.get(Servo.class, "tur2");
+        ServoImplEx tur1 = (ServoImplEx) hardwareMap.get(Servo.class, "tur1");
+        ServoImplEx tur2 = (ServoImplEx) hardwareMap.get(Servo.class, "tur2");
         tur = new turret(tur1, tur2);
         tur.init();
 
-//        Servo flo1 = hardwareMap.get(Servo.class, "flol");
-//        Servo flo2 = hardwareMap.get(Servo.class, "flor");
-//         flowermech = new flowermech(flo1, flo2);
-//        flowermech.init();
-
-        dt = new drivetrain(hardwareMap);
-        dt.init(new Pose2D(DistanceUnit.INCH,-48, 0, AngleUnit.RADIANS,Math.PI/2));
-
+        VoltageSensor vs = hardwareMap.voltageSensor.iterator().next();
         DcMotorEx fly = hardwareMap.get(DcMotorEx.class, "fly");
-        shooter = new flywheel(fly, .011,0,.00000,.00025);
+        // Replace these gains with the tuned values from FlywheelPIDFTuner:
+        // (motor, voltageSensor, kp, ki, kd, kv, ks)
+        shooter = new flywheel(fly, vs, 0.001, 0.0, 0.0, 0.000167, 0.025);
+        shooter.init();
 
         Servo gat = hardwareMap.get(Servo.class, "gate");
         gate = new gate(gat);
@@ -61,15 +59,18 @@ public class teleop extends OpMode {
         DcMotorEx intk = hardwareMap.get(DcMotorEx.class, "in");
         intake = new intake(intk);
 
-        telemetry.addData("Status", "TeleOp Initialized & Ready");
-        telemetry.update();
+        dt = new drivetrain(hardwareMap);
+        dt.init(new Pose2D(DistanceUnit.INCH, -48, 0, AngleUnit.RADIANS, Math.PI / 2));
 
         allHubs = hardwareMap.getAll(LynxModule.class);
-
         for (LynxModule module : allHubs) {
             module.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
         }
+
+        telemetry.addData("Status", "TeleOp Initialized & Ready");
+        telemetry.update();
     }
+
 
     @Override
     public void init_loop() {
@@ -98,16 +99,18 @@ public class teleop extends OpMode {
         // 1. DRIVETRAIN CONTROLS (GamePad 1)
         // ==========================================
         // Fetch robot pose ONCE per loop cycle to prevent redundant USB/I2C queries
-        Pose2D robotPose = dt.getPose();
-        Pose2D goalPose = robotPose.getX(DistanceUnit.INCH) < 0
-                ? new Pose2D(DistanceUnit.INCH, -10, -12, AngleUnit.RADIANS, 0)
-                : new Pose2D(DistanceUnit.INCH, 18, -12, AngleUnit.RADIANS, 0);
-
         double drive = -gamepad1.left_stick_y;
         double strafe = gamepad1.left_stick_x;
         double turn = gamepad1.right_stick_x;
 
         dt.loop(drive, strafe, turn, false);
+
+        Pose2D robotPose = dt.getPose();
+        Pose2D goalPose = robotPose.getX(DistanceUnit.INCH) < 0
+                ? new Pose2D(DistanceUnit.INCH, -10, -12, AngleUnit.RADIANS, 0)
+                : new Pose2D(DistanceUnit.INCH, 18, -12, AngleUnit.RADIANS, 0);
+
+
 
         double distance = Math.hypot(
                 goalPose.getX(DistanceUnit.INCH) - robotPose.getX(DistanceUnit.INCH),
@@ -142,8 +145,8 @@ public class teleop extends OpMode {
 
     @Override
     public void stop() {
-        // Safe shutdown actions
         tur.end();
-        // drivetrain.end();
+        shooter.end();
+        intake.loop(false, false);
     }
 }
