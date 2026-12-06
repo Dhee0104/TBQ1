@@ -71,7 +71,8 @@ public class turretTest extends OpMode {
 
         // 4. Calculate and command turret angle
         double targetAngle = turret.calculateTargetAngle(dX, dY, robotHeading);
-        turret.setAngle(targetAngle);
+        turret.setTarget(targetAngle);
+        turret.update();
 
         // 5. Telemetry Dashboard
         telemetry.addLine("=== TURRET STANDALONE TESTER ===");

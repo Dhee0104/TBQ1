@@ -60,6 +60,17 @@ public class turret {
         setTarget(desiredAngle);
     }
 
+    public double calculateTargetAngle(double dX, double dY, double robotHeadingRad) {
+        // 1. Calculate the absolute field-relative angle to the target
+        double fieldAngleRad = Math.atan2(dY, dX);
+
+        // 2. Subtract robot heading to convert field angle to chassis-relative angle
+        double relativeRad = fieldAngleRad - robotHeadingRad;
+
+        // 3. Convert to degrees and clean up using angleWrapDeg
+        return angleWrapDeg(Math.toDegrees(relativeRad));
+    }
+
     public void setTarget(double target) {
         target = angleWrapDeg(target);
         targetAngleDeg = target;
@@ -100,7 +111,7 @@ public class turret {
         relativeAngle = angleWrapDeg(relativeAngle);
         relativeAngle = Math.max(angleLimitLeftDeg, Math.min(angleLimitRightDeg, relativeAngle));
 
-        double pos = 0.5 + (relativeAngle / (2.0 * maxAngleRightDeg));
+        double pos = 0.5 - (relativeAngle / (2.0 * maxAngleRightDeg));
         return Math.max(0.0, Math.min(1.0, pos));
     }
 
