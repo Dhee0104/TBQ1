@@ -32,7 +32,7 @@ public class motorTest extends OpMode {
         if (testMotor != null) {
             // Use left stick Y to control motor power (-1.0 to 1.0)
             if(gamepad1.a) {
-                testMotor.setPower(1);
+                testMotor.setPower(.5);
             }else{
                 testMotor.setPower(0);
             }

@@ -16,11 +16,11 @@ import java.util.List;
 
 /**
  * =====================================================================
- * SINGLE-MOTOR FLYWHEEL RPM VELOCITY FEEDFORWARD + PID TUNER
+ * SINGLE-MOTOR FLYWHEEL PIDF TUNER (SOLVERSLIB PIDFController)
  * =====================================================================
  * CONTROLS EXPLANATION:
  *  - Triggers (L / R)   : Decrease / Increase Target RPM (-50 / +50)
- *  - D-Pad Left / Right : Cycle parameters (Kv -> Ks -> Kp -> Ki -> Kd)
+ *  - D-Pad Left / Right : Cycle parameters (Kf -> Kp -> Ki -> Kd)
  *  - D-Pad Up / Down    : Increase / Decrease active step magnitude
  *  - Bumpers (L / R)    : Subtract (-) or Add (+) magnitude to active gain
  *  - Button A           : Enable flywheel control loop
@@ -35,23 +35,22 @@ public class FlywheelPIDFTuner extends OpMode {
     private intake in;
     private VoltageSensor voltageSensor;
 
-    // Tuning Parameters (Start with PID = 0 and tune Kv & Ks first!)
+    // Tuning Parameters (Start with Kp/Ki/Kd = 0 and tune Kf first!)
     private double targetRPM = 2500.0;
-    private double kv = 0.000167; // ~1.0 / 6000 RPM starting point
-    private double ks = 0.025;    // Static friction starting point
-    private double kp = 0.0;
+    private double kf = 0.000255; // ~1.0 / 6000 RPM starting point
+    private double kp = 0.0003;
     private double ki = 0.0;
     private double kd = 0.0;
 
     private boolean motorEnabled = false;
     private boolean intakeonoff = false;
 
-    // Parameter selection (Kv, Ks, Kp, Ki, Kd)
+    // Parameter selection (Kf, Kp, Ki, Kd)
     private int selectedParamIndex = 0;
-    private final String[] paramNames = {"Kv", "Ks", "Kp", "Ki", "Kd"};
+    private final String[] paramNames = {"Kf", "Kp", "Ki", "Kd"};
 
     // Magnitude step sizes
-    private final double[] magnitudes = {0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1};
+    private final double[] magnitudes = {0.000001, 0.00001, 0.0001, 0.001, 0.01};
     private int magnitudeIndex = 1; // Starts at 0.00001
 
     private List<LynxModule> allHubs;
@@ -64,7 +63,8 @@ public class FlywheelPIDFTuner extends OpMode {
         DcMotorEx motor = hardwareMap.get(DcMotorEx.class, "flywheelMotor");
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
 
-        shooterFlywheel = new flywheel(motor, voltageSensor, kp, ki, kd, kv, ks);
+        shooterFlywheel = new flywheel(motor, voltageSensor);
+        shooterFlywheel.setGains(kp, ki, kd, kf);
         shooterFlywheel.init();
 
         DcMotorEx intakemotr = hardwareMap.get(DcMotorEx.class, "in");
@@ -97,8 +97,8 @@ public class FlywheelPIDFTuner extends OpMode {
         // 1. Handle Gamepad Inputs
         handleInputs();
 
-        // 2. Push updated gains into flywheel and run
-        shooterFlywheel.setGains(kp, ki, kd, kv, ks);
+        // 2. Push updated PIDF gains into flywheel and run
+        shooterFlywheel.setGains(kp, ki, kd, kf);
         if (motorEnabled) {
             shooterFlywheel.loopTargetRPM(targetRPM);
         } else {
@@ -118,7 +118,7 @@ public class FlywheelPIDFTuner extends OpMode {
         double currentRPM = shooterFlywheel.getCurrentRPM();
         double activeTarget = motorEnabled ? shooterFlywheel.getTargetRPM() : 0.0;
 
-        telemetry.addLine("=== SINGLE MOTOR FLYWHEEL TUNER ===");
+        telemetry.addLine("=== SINGLE MOTOR FLYWHEEL PIDF TUNER ===");
         telemetry.addData("Motor Status", motorEnabled ? "RUNNING" : "STOPPED (Press A)");
         telemetry.addData("Battery Voltage", "%.2f V", voltageSensor.getVoltage());
         telemetry.addData("Preset RPM", "%.1f", targetRPM);
@@ -190,21 +190,19 @@ public class FlywheelPIDFTuner extends OpMode {
 
     private void adjustActiveGain(double delta) {
         switch (selectedParamIndex) {
-            case 0: kv = Math.max(0, kv + delta); break;
-            case 1: ks = Math.max(0, ks + delta); break;
-            case 2: kp = Math.max(0, kp + delta); break;
-            case 3: ki = Math.max(0, ki + delta); break;
-            case 4: kd = Math.max(0, kd + delta); break;
+            case 0: kf = Math.max(0, kf + delta); break;
+            case 1: kp = Math.max(0, kp + delta); break;
+            case 2: ki = Math.max(0, ki + delta); break;
+            case 3: kd = Math.max(0, kd + delta); break;
         }
     }
 
     private double getGainValue(int index) {
         switch (index) {
-            case 0: return kv;
-            case 1: return ks;
-            case 2: return kp;
-            case 3: return ki;
-            case 4: return kd;
+            case 0: return kf;
+            case 1: return kp;
+            case 2: return ki;
+            case 3: return kd;
             default: return 0.0;
         }
     }

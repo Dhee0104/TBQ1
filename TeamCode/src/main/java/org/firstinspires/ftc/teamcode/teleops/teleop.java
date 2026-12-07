@@ -50,7 +50,7 @@ public class teleop extends OpMode {
         DcMotorEx fly = hardwareMap.get(DcMotorEx.class, "fly");
         // Replace these gains with the tuned values from FlywheelPIDFTuner:
         // (motor, voltageSensor, kp, ki, kd, kv, ks)
-        shooter = new flywheel(fly, vs, 0.001, 0.0, 0.0, 0.000167, 0.025);
+        shooter = new flywheel(fly, vs);
         shooter.init();
 
         Servo gat = hardwareMap.get(Servo.class, "gate");
@@ -107,8 +107,8 @@ public class teleop extends OpMode {
 
         Pose2D robotPose = dt.getPose();
         Pose2D goalPose = robotPose.getX(DistanceUnit.INCH) < 0
-                ? new Pose2D(DistanceUnit.INCH, -10, -12, AngleUnit.RADIANS, 0)
-                : new Pose2D(DistanceUnit.INCH, 18, -12, AngleUnit.RADIANS, 0);
+                ? new Pose2D(DistanceUnit.INCH, -5, -5, AngleUnit.RADIANS, 0)
+                : new Pose2D(DistanceUnit.INCH, 5, -5, AngleUnit.RADIANS, 0);
 
 
 
