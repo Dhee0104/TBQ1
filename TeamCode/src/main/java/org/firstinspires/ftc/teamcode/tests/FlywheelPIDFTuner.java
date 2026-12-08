@@ -62,8 +62,8 @@ public class FlywheelPIDFTuner extends OpMode {
 
         DcMotorEx motor = hardwareMap.get(DcMotorEx.class, "flywheelMotor");
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
-
-        shooterFlywheel = new flywheel(motor, voltageSensor);
+        LynxModule controlHub = hardwareMap.get(LynxModule.class, "Control Hub");
+        shooterFlywheel = new flywheel(motor, controlHub);
         shooterFlywheel.setGains(kp, ki, kd, kf);
         shooterFlywheel.init();
 

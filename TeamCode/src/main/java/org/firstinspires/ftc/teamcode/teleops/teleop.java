@@ -46,11 +46,11 @@ public class teleop extends OpMode {
         tur = new turret(tur1, tur2);
         tur.init();
 
-        VoltageSensor vs = hardwareMap.voltageSensor.iterator().next();
+        LynxModule controlHub = hardwareMap.get(LynxModule.class, "Control Hub");
         DcMotorEx fly = hardwareMap.get(DcMotorEx.class, "fly");
         // Replace these gains with the tuned values from FlywheelPIDFTuner:
         // (motor, voltageSensor, kp, ki, kd, kv, ks)
-        shooter = new flywheel(fly, vs);
+        shooter = new flywheel(fly, controlHub);
         shooter.init();
 
         Servo gat = hardwareMap.get(Servo.class, "gate");

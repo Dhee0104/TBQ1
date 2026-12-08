@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
@@ -8,20 +9,21 @@ import com.qualcomm.robotcore.util.Range;
 import com.seattlesolvers.solverslib.controller.PIDFController;
 import com.seattlesolvers.solverslib.util.InterpLUT;
 
+import org.firstinspires.ftc.robotcore.external.navigation.VoltageUnit;
+
 public class flywheel {
     private final DcMotorEx motor;
-    private final VoltageSensor voltageSensor;
+    private final LynxModule controlHub; // Changed from VoltageSensor
     private final PIDFController pidfController;
     private final InterpLUT distanceToVelocityLUT;
 
-    private static final double TICKS_PER_REV = 28.0; // GoBILDA 1:1 (6000 RPM bare motor)
+    private static final double TICKS_PER_REV = 28.0;
     private static final double RPM_CONVERSION = 60.0 / TICKS_PER_REV;
 
-    // PIDF Gains (tune these on FTC Dashboard)
-    public static double kP = 0.0004;
-    public static double kI = 0.00005;
+    public static double kP = 0.0015;
+    public static double kI = 0.0000;
     public static double kD = 0.0;
-    public static double kF = 0.000167; // ~1.0 / 6000 RPM
+    public static double kF = 0.000167;
 
     private double targetRPM = 0.0;
     private double currentRPM = 0.0;
@@ -31,23 +33,20 @@ public class flywheel {
     private final ElapsedTime voltageTimer = new ElapsedTime();
     private double cachedVoltage = 12.0;
 
-    public flywheel(DcMotorEx motor, VoltageSensor voltageSensor) {
+    // Updated constructor to accept LynxModule
+    public flywheel(DcMotorEx motor, LynxModule controlHub) {
         this.motor = motor;
-        this.voltageSensor = voltageSensor;
+        this.controlHub = controlHub;
         this.motor.setDirection(DcMotor.Direction.FORWARD);
         this.motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
-        // SolversLib PIDFController handles P, I, D, and F (kF * setPoint) internally
         this.pidfController = new PIDFController(kP, kI, kD, kF);
-        this.pidfController.setTolerance(30.0); // Default ±30 RPM ready-to-fire tolerance
-
         this.distanceToVelocityLUT = new InterpLUT();
         setupLookupTable();
     }
 
     private void setupLookupTable() {
-        distanceToVelocityLUT.add(24.0, 2400.0);
-        distanceToVelocityLUT.add(36.0, 2800.0);
+        distanceToVelocityLUT.add(43.3, 3000);
         distanceToVelocityLUT.add(48.0, 3250.0);
         distanceToVelocityLUT.add(60.0, 3800.0);
         distanceToVelocityLUT.add(72.0, 4500.0);
@@ -81,19 +80,16 @@ public class flywheel {
             return;
         }
 
-        // Sync gains every loop so live FTC Dashboard changes apply immediately
         pidfController.setPIDF(kP, kI, kD, kF);
-
-        // SolversLib calculates (kP * error) + (kI * integral) + (kD * derivative) + (kF * targetRPM)
         double rawOutput = pidfController.calculate(currentRPM, targetRPM);
 
-        // Cached 12V battery compensation
+        // Read directly from the Control Hub every 150ms
         if (voltageTimer.milliseconds() > 150.0 || cachedVoltage <= 0.0) {
-            cachedVoltage = voltageSensor.getVoltage();
+            cachedVoltage = controlHub.getInputVoltage(VoltageUnit.VOLTS);
             voltageTimer.reset();
         }
-        double voltageScale = (cachedVoltage > 0.0) ? (12.0 / cachedVoltage) : 1.0;
 
+        double voltageScale = (cachedVoltage > 0.0) ? (12.0 / cachedVoltage) : 1.0;
         powerOutput = Range.clip(rawOutput * voltageScale, 0.0, 1.0);
 
         if (Math.abs(powerOutput - lastPowerOutput) > 0.001) {
