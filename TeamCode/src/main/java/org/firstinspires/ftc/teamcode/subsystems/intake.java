@@ -8,8 +8,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 public class intake {
     private final DcMotorEx motor;
 
-    private double intakePower = 1;
-    private double outtakePower = -1;
+    private double intakePower = .8;
+    private double outtakePower = -.8;
 
     public intake(DcMotorEx motor) {
         this.motor = motor;

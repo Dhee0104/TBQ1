@@ -155,6 +155,7 @@ public class dataPoint extends OpMode {
             // Raw numbers (no format strings) appear as plottable checkboxes in FTC Dashboard
             telemetry.addData("Target Flywheel RPM", targetFlywheelRpm);
             telemetry.addData("Current Flywheel RPM", shooter.getCurrentRPM());
+            telemetry.addData("Current Flywheel RPM", shooter.getRawRPM());
             telemetry.addData("Current power output", shooter.getPowerOutput());
 
             telemetry.addData("Turret Current Angle", "%.1f deg", tur.getCurrentTargetAngle());
