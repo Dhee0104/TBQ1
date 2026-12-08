@@ -46,7 +46,7 @@ public class drivetrain {
 
         pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
         pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.REVERSED);
-        pinpoint.setOffsets(-76.74502, -99.24, DistanceUnit.MM);
+        pinpoint.setOffsets(-76.74502, -99.24, DistanceUnit.MM); // constants are perfect
 
 
         pinpoint.recalibrateIMU();
