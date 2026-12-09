@@ -29,10 +29,10 @@ public class flywheel {
     private static final double RPM_CONVERSION = 60.0 / TICKS_PER_REV;
 
     // RPM deficit threshold above which full power (1.0) is applied instead of PIDF
-    public static double BANG_BANG_THRESHOLD = 80.0;
+    public static double BANG_BANG_THRESHOLD = 300;
 
     // Tunable PIDF gains (exposed to FTC Dashboard via @Config)
-    public static double kP = 0.0012;
+    public static double kP = 0.0017;
     public static double kI = 0.0000;
     public static double kD = 0.0;
     public static double kF = 0.0002;
@@ -143,7 +143,7 @@ public class flywheel {
 
             // Scale output relative to a 12V nominal reference so response stays consistent as battery sags
             double voltageScale = (cachedVoltage > 0.0) ? (12.0 / cachedVoltage) : 1.0;
-            powerOutput = Range.clip(rawOutput * voltageScale, 0.0, 1.0);
+            powerOutput = Range.clip(rawOutput * voltageScale, -1.0, 1.0);
         }
 
         // Only send a new motor power command when change exceeds deadband (0.001)

@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.teleops;
 
 import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -23,7 +24,7 @@ import org.firstinspires.ftc.teamcode.subsystems.gate;
 import org.firstinspires.ftc.teamcode.subsystems.drivetrain;
 
 import java.util.List;
-
+@Config
 @TeleOp(name = "dataPoint", group = "Competition")
 public class dataPoint extends OpMode {
 
@@ -40,7 +41,7 @@ public class dataPoint extends OpMode {
     private ElapsedTime telemetryTimer = new ElapsedTime();
 
     // Adjustable Flywheel Target RPM via D-pad
-    private double targetFlywheelRpm = 3000.0;
+    public static double targetFlywheelRpm = 3000.0;
 
     // Debounce timers for D-pad button presses
     private boolean lastDpadUp = false;
@@ -67,7 +68,7 @@ public class dataPoint extends OpMode {
         intake = new intake(intk);
 
         dt = new drivetrain(hardwareMap);
-        dt.init(new Pose2D(DistanceUnit.INCH, -48, 0, AngleUnit.RADIANS, Math.PI / 2));
+        dt.init(new Pose2D(DistanceUnit.INCH, -48, 6.7, AngleUnit.RADIANS, Math.PI / 2));
 
         allHubs = hardwareMap.getAll(LynxModule.class);
         for (LynxModule module : allHubs) {

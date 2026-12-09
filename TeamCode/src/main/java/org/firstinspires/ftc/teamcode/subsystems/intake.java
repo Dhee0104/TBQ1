@@ -1,15 +1,17 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
+@Config
 public class intake {
     private final DcMotorEx motor;
 
-    private double intakePower = .8;
-    private double outtakePower = -.8;
+    public static double intakePower = .7;
+    public static double outtakePower = -.8;
 
     public intake(DcMotorEx motor) {
         this.motor = motor;
