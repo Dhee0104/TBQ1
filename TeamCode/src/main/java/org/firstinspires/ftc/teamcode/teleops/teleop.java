@@ -37,7 +37,16 @@ public class teleop extends OpMode {
     private ElapsedTime loopTimer = new ElapsedTime();
     private ElapsedTime telemetryTimer = new ElapsedTime();
 
+    /*
+    RT -> shoot hold (gate open before intake on)
+    LT -> intake hold (gate closed)
+    LB -> flowermach toggle
 
+    gamepad 2:
+    reloc top and bottom with dpad up down
+     trigger offsets rpm by 50 an
+
+     */
 
     @Override
     public void init() {
@@ -55,6 +64,12 @@ public class teleop extends OpMode {
 
         Servo gat = hardwareMap.get(Servo.class, "gate");
         gate = new gate(gat);
+        gate.init();
+
+        Servo chFM = hardwareMap.get(Servo.class, "chFM");
+        Servo ehFM = hardwareMap.get(Servo.class, "ehFM");
+        flowermech = new flowermech(chFM,ehFM);
+        flowermech.init();
 
         DcMotorEx intk = hardwareMap.get(DcMotorEx.class, "in");
         intake = new intake(intk);
@@ -118,7 +133,9 @@ public class teleop extends OpMode {
         );
 
         shooter.loop(distance);
-        intake.loop(true, false);
+        intake.loop(gamepad1.left_trigger>.5 || gamepad1.right_trigger>.5,false);
+        gate.loop(gamepad1.right_trigger>.5);
+        flowermech.loop(gamepad1.left_bumper);
         double pos = tur.loop(robotPose, goalPose);
 
         gate.loop(gamepad1.right_trigger > .5);

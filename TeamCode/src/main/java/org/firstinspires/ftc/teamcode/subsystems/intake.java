@@ -10,7 +10,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 public class intake {
     private final DcMotorEx motor;
 
-    public static double intakePower = .7;
+    public static double intakePower = 1;
     public static double outtakePower = -.8;
 
     public intake(DcMotorEx motor) {

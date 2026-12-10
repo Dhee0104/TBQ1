@@ -32,10 +32,10 @@ public class flywheel {
     public static double BANG_BANG_THRESHOLD = 300;
 
     // Tunable PIDF gains (exposed to FTC Dashboard via @Config)
-    public static double kP = 0.0017;
+    public static double kP = 0.0025;
     public static double kI = 0.0000;
     public static double kD = 0.0;
-    public static double kF = 0.0002;
+    public static double kF = 0.00021;
 
     // Homeostasis KalmanFilter parameters (tunable on FTC Dashboard)
     public static double Q = 0.25; // Process noise covariance (model uncertainty)

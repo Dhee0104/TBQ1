@@ -132,14 +132,9 @@ public class dataPoint extends OpMode {
         // ==========================================
         // Flywheel always runs at the target RPM set by D-pad
         shooter.loopTargetRPM(targetFlywheelRpm);
+        intake.loop(gamepad1.left_trigger>.5 || gamepad1.right_trigger>.5,false);
+        gate.loop(gamepad1.right_trigger>.5);
 
-        // Intake triggered by Right Trigger (or Bumpers if preferred)
-        boolean isIntaking = gamepad1.right_trigger > 0.5;
-        intake.loop(isIntaking, false);
-
-        // Gate Automation: Closed when intaking, Open when intake stops
-        boolean gateClosed = isIntaking;
-        gate.loop(gateClosed);
 
         // Turret tracking
         double turretPos = tur.loop(robotPose, goalPose);
@@ -160,8 +155,7 @@ public class dataPoint extends OpMode {
             telemetry.addData("Current power output", shooter.getPowerOutput());
 
             telemetry.addData("Turret Current Angle", "%.1f deg", tur.getCurrentTargetAngle());
-            telemetry.addData("Intake Active", isIntaking);
-            telemetry.addData("Gate State", gateClosed ? "CLOSED" : "OPEN");
+
             telemetry.addData("Loop Time", "%.2f ms (%.0f Hz)", loopTimeMs, loopHz);
 
             telemetry.update();

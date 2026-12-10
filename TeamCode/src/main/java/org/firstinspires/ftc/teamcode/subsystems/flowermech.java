@@ -7,11 +7,11 @@ public class flowermech {
     private final Servo servo2;
 
     // Adjustable position constants (tune these based on your physical mechanical stops)
-    private static final double UP_POSITION = 0.85;
-    private static final double DOWN_POSITION = 0.15;
+    private static final double UP_POSITION = 0.3;
+    private static final double DOWN_POSITION = 0.71;
 
     public flowermech(Servo servo1, Servo servo2) {
-        this.servo1 = servo1;
+        this.servo1 = servo1;//ch
         this.servo2 = servo2;
     }
 
