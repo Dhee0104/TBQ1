@@ -68,7 +68,7 @@ public class dataPoint extends OpMode {
         intake = new intake(intk);
 
         dt = new drivetrain(hardwareMap);
-        dt.init(new Pose2D(DistanceUnit.INCH, -48, 6.7, AngleUnit.RADIANS, Math.PI / 2));
+        dt.init(new Pose2D(DistanceUnit.INCH, -48, 0, AngleUnit.RADIANS, Math.PI / 2));
 
         allHubs = hardwareMap.getAll(LynxModule.class);
         for (LynxModule module : allHubs) {

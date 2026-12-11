@@ -134,6 +134,25 @@ public class turret {
         return lastServoPos;
     }
 
+    public double setAngleDYDX(double dY, double dX) {
+        // Vector from the robot to the goal in field inches
+
+
+        // Angle from robot to goal in field coordinates (degrees)
+        double fieldAngle = Math.toDegrees(Math.atan2(dY, dX));
+
+        // Current robot heading in field coordinates (degrees)
+
+
+        // Convert to robot-relative angle and shift by +180° because turret center (0.5) faces rear
+        double relative = wrapDegrees(fieldAngle + 180.0);
+
+        // Apply offset relative to the 180° turret center
+        setAngle(CENTER_DEG + relative);
+
+        return lastServoPos;
+    }
+
     /**
      * Hook for OpMode stop/cleanup routines if needed.
      */

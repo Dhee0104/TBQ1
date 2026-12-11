@@ -73,6 +73,7 @@ public class teleop extends OpMode {
 
         DcMotorEx intk = hardwareMap.get(DcMotorEx.class, "in");
         intake = new intake(intk);
+        intake.init();
 
         dt = new drivetrain(hardwareMap);
         dt.init(new Pose2D(DistanceUnit.INCH, -48, 0, AngleUnit.RADIANS, Math.PI / 2));
@@ -133,7 +134,7 @@ public class teleop extends OpMode {
         );
 
         shooter.loop(distance);
-        intake.loop(gamepad1.left_trigger>.5 || gamepad1.right_trigger>.5,false);
+        double current = intake.loop((gamepad1.left_trigger>.1) || (gamepad1.right_trigger>.1),false);
         gate.loop(gamepad1.right_trigger>.5);
         flowermech.loop(gamepad1.left_bumper);
         double pos = tur.loop(robotPose, goalPose);
@@ -154,6 +155,11 @@ public class teleop extends OpMode {
             telemetry.addData("Distance to Goal (in)", "%.1f", distance);
             telemetry.addData("Turret Current Angle", "%.1f deg", tur.getCurrentTargetAngle());
             telemetry.addData("Turret Current pos:", pos);
+            telemetry.addData(" Current intake:", current);
+            telemetry.addData("LT", "%.2f", gamepad1.left_trigger);
+            telemetry.addData("RT", "%.2f", gamepad1.right_trigger);
+            telemetry.addData("LT or RT:", (gamepad1.left_trigger>.1) || (gamepad1.right_trigger>.1));
+            telemetry.addData("Turn", "%.2f", turn);
             telemetry.addData("Loop Time", "%.2f ms (%.0f Hz)", loopTimeMs, loopHz);
             telemetry.update();
             telemetryTimer.reset();

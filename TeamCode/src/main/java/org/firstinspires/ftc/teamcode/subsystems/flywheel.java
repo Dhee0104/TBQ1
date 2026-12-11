@@ -29,13 +29,13 @@ public class flywheel {
     private static final double RPM_CONVERSION = 60.0 / TICKS_PER_REV;
 
     // RPM deficit threshold above which full power (1.0) is applied instead of PIDF
-    public static double BANG_BANG_THRESHOLD = 300;
+    public static double BANG_BANG_THRESHOLD = 50;
 
     // Tunable PIDF gains (exposed to FTC Dashboard via @Config)
-    public static double kP = 0.0025;
+    public static double kP = 0.0017;
     public static double kI = 0.0000;
     public static double kD = 0.0;
-    public static double kF = 0.00021;
+    public static double kF = 0.0002;
 
     // Homeostasis KalmanFilter parameters (tunable on FTC Dashboard)
     public static double Q = 0.25; // Process noise covariance (model uncertainty)
@@ -79,10 +79,10 @@ public class flywheel {
      * Populates the interpolated lookup table mapping shot distance (inches) to target flywheel RPM.
      */
     private void setupLookupTable() {
-        distanceToVelocityLUT.add(43.3, 3000.0);
-        distanceToVelocityLUT.add(48.0, 3250.0);
-        distanceToVelocityLUT.add(60.0, 3800.0);
-        distanceToVelocityLUT.add(72.0, 4500.0);
+        distanceToVelocityLUT.add(43.3, 3100.0);
+        distanceToVelocityLUT.add(54.4, 3400.0);
+        distanceToVelocityLUT.add(71, 3200.0);
+        distanceToVelocityLUT.add(80, 3400.0);
         distanceToVelocityLUT.createLUT();
     }
 

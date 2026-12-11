@@ -16,11 +16,11 @@ import java.util.Objects;
 @Config
 public final class PinpointLocalizer implements Localizer {
 
-    public static class Params {
-        public double parYTicks = -76.74502; // y position of the parallel encoder (in tick units)
-        public double perpXTicks = -99.24; // x position of the perpendicular encoder (in tick units)
-    }
 
+    public static class Params {
+        public double parYMM = -76.74502; // y position of the parallel pod in mm (+ left, - right)
+        public double perpXMM = -99.24; // x position of the perpendicular pod in mm (+ forward, - backward)
+    }
     public static Params PARAMS = new Params();
 
     public final GoBildaPinpointDriver driver;
@@ -34,9 +34,9 @@ public final class PinpointLocalizer implements Localizer {
         //   see https://ftc-docs.firstinspires.org/en/latest/hardware_and_software_configuration/configuring/index.html
         driver = hardwareMap.get(GoBildaPinpointDriver.class, "pin");
 
-        double mmPerTick = inPerTick * 25.4;
-        driver.setEncoderResolution(1 / mmPerTick, DistanceUnit.MM);
-        driver.setOffsets(mmPerTick * PARAMS.parYTicks, mmPerTick * PARAMS.perpXTicks, DistanceUnit.MM);
+
+        driver.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+        driver.setOffsets(PARAMS.parYMM, PARAMS.perpXMM, DistanceUnit.MM);
 
         // TODO: reverse encoder directions if needed
         initialParDirection = GoBildaPinpointDriver.EncoderDirection.FORWARD;
