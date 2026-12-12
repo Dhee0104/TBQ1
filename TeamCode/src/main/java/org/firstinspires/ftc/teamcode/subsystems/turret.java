@@ -1,40 +1,3 @@
-/*
- * ============================================================================
- * TODO: READ - TURRET COORDINATE SYSTEM, SHOOTER ORIENTATION & BLIND SPOT
- * ============================================================================
- * Adapted from Priyam's code for this seasons robot
- *
- * 1. FIELD & ROBOT COORDINATE SYSTEM:
- *    - Field coordinates (X, Y in inches) use standard atan2(dY, dX) to compute
- *      `fieldAngle`, the angle from the robot to the goal in field space.
- *    - `robotPose.getHeading(AngleUnit.DEGREES)` is the robot's current heading
- *      on the field. Subtracting `heading` from `fieldAngle` converts the goal
- *      direction from field-relative to robot-relative.
- *    - IMPORTANT: imagine the front of the robot facing +x on the coordinate plane. Begin the unit circle from there.
- *      the mechanical center is at 180 degrees (-x). The range is from 5 degrees from x axis all the way to 355 degrees.
- *      blind spot from 355 degrees to 5 degrees (counter clockwise)
- *
- * 2. SHOOTER / TURRET POSITIONING & ZERO/CENTER CONVENTION:
- *    - The turret's mechanical center (`CENTER_DEG = 180.0`, servo position `0.5`)
- *      is oriented toward the BACK of the robot (180° relative to straight ahead).
- *    - Because `0.5` (180°) points straight backward, `loop()` adds `+ 180.0`
- *      when translating `(fieldAngle - heading)` into the turret's angle space
- *      so that a target directly behind the robot maps near 180° (servo ~0.5).
- *    - Both `servo1` and `servo2` drive the turret in unison using the same
- *      commanded position (confirm mechanically whether one needs inversion).
- *
- * 3. FRONT BLIND SPOT & TRAVEL LIMITS:
- *    - The turret has a `350.0°` total range (`±175.0°` around `180°`), spanning
- *      from `5°` to `355°` in turret angle space.
- *    - This leaves a `10°` dead/blind zone (`-5°` to `+5°` around `0°` / straight
- *      front of the robot, or opposite the 180° center depending on convention)
- *      that the turret cannot physically reach without wrapping or clamping.
- *    - `setAngle()` clamps any target outside `±175°` to the nearest hard stop,
- *      which can hold the turret at its limit rather than sweeping the long way
- *      around—verify whether clamping or path/wrap behavior is desired when
- *      the goal enters the blind spot.
- * ============================================================================
- */
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.PwmControl;
@@ -44,134 +7,136 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
+/*
+ * Turret angle space: 0 = straight forward = center. Positive angle = CCW (top view).
+ * Robot frame: +x forward, +y left. Blind spot is at the back.
+ */
 public class turret {
-    // Dual turret servos cast to ServoImplEx so custom PWM pulse widths can be configured
+    // ===== CALIBRATE THESE ON THE ROBOT =====
+    // Turret degrees actually travelled from servo position 0.0 to 1.0. MEASURE IT.
+    private static final double SERVO_SPAN_DEG = 350.0;
+    // Servo position at which the turret points exactly forward.
+    private static final double CENTER_POS = 0.5;
+    // Turret pivot location relative to the point your odometry reports (inches).
+    private static final double PIVOT_FORWARD_IN = 0.0;
+    private static final double PIVOT_LEFT_IN = 0.0;
+    // Sensor + loop + servo delay to predict ahead (seconds). Used by the moving overload.
+    private static final double LATENCY_SEC = 0.0;
+    // How far past the far stop the target must be before swinging all the way around.
+    private static final double SWITCH_MARGIN_DEG = 10.0;
+    // ========================================
+
+    private static final double CENTER_DEG = 0.0;
+    private static final double MAX_OFFSET_DEG = 175.0;
+
     private final ServoImplEx servo1;
     private final ServoImplEx servo2;
 
-    // Tracks the most recently requested turret angle in degrees
-    private double currentTargetAngleDeg = 180.0;
-
-    // Tracks the last written servo position [0.0..1.0]; initialized to -1.0 to force first write
+    private double currentTargetAngleDeg = CENTER_DEG;
+    private double lastOffsetDeg = 0.0;
     private double lastServoPos = -1.0;
+    private boolean targetReachable = true;
 
-    // Center angle (180° = straight backward on the robot) corresponding to servo position 0.5
-    private static final double CENTER_DEG = 180.0;
-
-    // Total mechanical sweep range of the turret (350° out of 360°, leaving a 10° blind spot)
-    private static final double TOTAL_RANGE_DEG = 350.0;
-
-    // Maximum allowed offset in either direction from CENTER_DEG (±175°)
-    private static final double HALF_RANGE_DEG = TOTAL_RANGE_DEG / 2.0; // 175°
-
-    /**
-     * Initializes the turret subsystem with two servos and configures their PWM pulse range.
-     */
     public turret(Servo servo1, Servo servo2) {
         this.servo1 = (ServoImplEx) servo1;
         this.servo2 = (ServoImplEx) servo2;
 
-        // Configure 500–2500 us PWM pulse widths for extended/standard servo travel
         PwmControl.PwmRange pwmRange = new PwmControl.PwmRange(500, 2500);
         this.servo1.setPwmRange(pwmRange);
         this.servo2.setPwmRange(pwmRange);
     }
 
-    /**
-     * Hook for OpMode initialization routines if needed.
-     */
     public void init() {
     }
 
-    /**
-     * Converts a target angle (in turret angle space) into a clamped servo position and writes
-     * it to both servos only if the change exceeds the deadband threshold.
-     */
     public void setAngle(double targetAngleDeg) {
-        this.currentTargetAngleDeg = targetAngleDeg;
+        if (Double.isNaN(targetAngleDeg) || Double.isInfinite(targetAngleDeg)) {
+            targetReachable = false;
+            return;
+        }
+        currentTargetAngleDeg = targetAngleDeg;
 
-        // 1. Compute signed angular offset from the 180° center, wrapped into [-180°, 180°]
-        double relative = wrapDegrees(targetAngleDeg - CENTER_DEG);
+        double offset = wrapDegrees(targetAngleDeg - CENTER_DEG);
+        double limit = Math.min(MAX_OFFSET_DEG, SERVO_SPAN_DEG * Math.min(CENTER_POS, 1.0 - CENTER_POS));
 
-        // 2. Clamp offset to physical travel limits (±175°), keeping the turret out of the 10° blind spot
-        relative = Math.max(-HALF_RANGE_DEG, Math.min(HALF_RANGE_DEG, relative));
+        // True if following the target means swinging the long way, from one stop to the other
+        boolean swingAcross = offset * lastOffsetDeg < 0
+                && Math.abs(offset) > 90 && Math.abs(lastOffsetDeg) > 90;
+        double allowed = swingAcross ? limit - SWITCH_MARGIN_DEG : limit;
 
-        // 3. Map [-175°, +175°] linearly onto [0.0, 1.0] (with 0° offset -> 0.5, and invert sign)
-        double servoPosition = 0.5 - (relative / TOTAL_RANGE_DEG);
+        targetReachable = Math.abs(offset) <= allowed;
+        if (!targetReachable) {
+            // Hold the stop we are already near
+            offset = Math.copySign(limit, lastOffsetDeg);
+        }
+        lastOffsetDeg = offset;
 
-        // Guard against floating-point rounding just outside [0.0, 1.0]
-        servoPosition = Math.max(0.0, Math.min(1.0, servoPosition));
+        double pos = CENTER_POS - offset / SERVO_SPAN_DEG;
+        pos = Math.max(0.0, Math.min(1.0, pos));
 
-        // 4. Deadband filter: skip I2C/PWM writes for tiny jitter smaller than 0.0005
-        if (Math.abs(servoPosition - lastServoPos) > 0.0005) {
-            servo1.setPosition(servoPosition);
-            servo2.setPosition(servoPosition);
-            lastServoPos = servoPosition;
+        if (Math.abs(pos - lastServoPos) > 0.0005) {
+            servo1.setPosition(pos);
+            servo2.setPosition(pos);
+            lastServoPos = pos;
         }
     }
 
+    /** Stationary aim. trimDeg is added to the aim; positive = CCW. */
+    public double loop(Pose2D robotPose, Pose2D goalPose, double trimDeg) {
+        return loop(robotPose, goalPose, trimDeg, 0, 0, 0, 0);
+    }
+
     /**
-     * Updates turret aim each control loop to point at `goalPose` given the current `robotPose`.
-     * Returns the latest commanded servo position.
+     * Aim while moving.
+     * vx, vy: FIELD-frame velocity in in/s. omega: deg/s, CCW positive.
+     * flightTimeSec: time from the ball leaving the shooter to reaching the goal.
      */
-    public double loop(Pose2D robotPose, Pose2D goalPose) {
-        // Vector from the robot to the goal in field inches
-        double dX = goalPose.getX(DistanceUnit.INCH) - robotPose.getX(DistanceUnit.INCH);
-        double dY = goalPose.getY(DistanceUnit.INCH) - robotPose.getY(DistanceUnit.INCH);
+    public double loop(Pose2D robotPose, Pose2D goalPose, double trimDeg,
+                       double vx, double vy, double omega, double flightTimeSec) {
+        // Predict where the robot will be when the command takes effect
+        double x = robotPose.getX(DistanceUnit.INCH) + vx * LATENCY_SEC;
+        double y = robotPose.getY(DistanceUnit.INCH) + vy * LATENCY_SEC;
+        double headingDeg = robotPose.getHeading(AngleUnit.DEGREES) + omega * LATENCY_SEC;
 
-        // Angle from robot to goal in field coordinates (degrees)
-        double fieldAngle = Math.toDegrees(Math.atan2(dY, dX));
+        // Aim from the turret pivot, not the odometry point
+        double h = Math.toRadians(headingDeg);
+        double pivotX = x + PIVOT_FORWARD_IN * Math.cos(h) - PIVOT_LEFT_IN * Math.sin(h);
+        double pivotY = y + PIVOT_FORWARD_IN * Math.sin(h) + PIVOT_LEFT_IN * Math.cos(h);
 
-        // Current robot heading in field coordinates (degrees)
-        double heading = robotPose.getHeading(AngleUnit.DEGREES);
+        // The ball inherits robot velocity, so aim at a goal shifted the opposite way
+        double dX = goalPose.getX(DistanceUnit.INCH) - vx * flightTimeSec - pivotX;
+        double dY = goalPose.getY(DistanceUnit.INCH) - vy * flightTimeSec - pivotY;
 
-        // Convert to robot-relative angle and shift by +180° because turret center (0.5) faces rear
-        double relative = wrapDegrees(fieldAngle - heading + 180.0);
-
-        // Apply offset relative to the 180° turret center
-        setAngle(CENTER_DEG + relative);
-
+        double bearing = Math.toDegrees(Math.atan2(dY, dX)) - headingDeg;
+        setAngle(bearing + trimDeg);
         return lastServoPos;
     }
 
+    /** dX, dY must already be ROBOT-relative (+x forward, +y left), e.g. from a camera. */
     public double setAngleDYDX(double dY, double dX) {
-        // Vector from the robot to the goal in field inches
-
-
-        // Angle from robot to goal in field coordinates (degrees)
-        double fieldAngle = Math.toDegrees(Math.atan2(dY, dX));
-
-        // Current robot heading in field coordinates (degrees)
-
-
-        // Convert to robot-relative angle and shift by +180° because turret center (0.5) faces rear
-        double relative = wrapDegrees(fieldAngle + 180.0);
-
-        // Apply offset relative to the 180° turret center
-        setAngle(CENTER_DEG + relative);
-
+        setAngle(Math.toDegrees(Math.atan2(dY, dX)));
         return lastServoPos;
     }
 
-    /**
-     * Hook for OpMode stop/cleanup routines if needed.
-     */
     public void end() {
     }
 
-    /**
-     * Returns the last target angle passed into setAngle().
-     */
     public double getCurrentTargetAngle() {
         return currentTargetAngleDeg;
     }
 
-    /**
-     * Wraps any angle in degrees into the [-180.0, 180.0] interval.
-     */
+    /** False when the last target was in the blind spot or invalid. Don't fire then. */
+    public boolean isTargetReachable() {
+        return targetReachable;
+    }
+    public double getServoPos(){
+        return servo1.getPosition();
+    }
+
     private double wrapDegrees(double angle) {
-        while (angle > 180.0) angle -= 360.0;
-        while (angle < -180.0) angle += 360.0;
+        angle %= 360.0;
+        if (angle > 180.0) angle -= 360.0;
+        if (angle < -180.0) angle += 360.0;
         return angle;
     }
 }

@@ -1,7 +1,6 @@
 // Adapted from Priyam's code for this seasons robot
 package org.firstinspires.ftc.teamcode.subsystems;
 
-import com.ThermalEquilibrium.homeostasis.Filters.FilterAlgorithms.KalmanFilter;
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -29,21 +28,16 @@ public class flywheel {
     private static final double RPM_CONVERSION = 60.0 / TICKS_PER_REV;
 
     // RPM deficit threshold above which full power (1.0) is applied instead of PIDF
-    public static double BANG_BANG_THRESHOLD = 50;
+    public static double BANG_BANG_THRESHOLD = 40;
 
     // Tunable PIDF gains (exposed to FTC Dashboard via @Config)
     public static double kP = 0.0017;
     public static double kI = 0.0000;
     public static double kD = 0.0;
-    public static double kF = 0.0002;
+    public static double kF = 0.000207;
 
-    // Homeostasis KalmanFilter parameters (tunable on FTC Dashboard)
-    public static double Q = 0.25; // Process noise covariance (model uncertainty)
-    public static double R = 7.0;  // Measurement noise covariance (encoder velocity noise)
-    public static int N = 5;       // Filter window/order parameter
-
-    // Filtered RPM estimator to smooth noisy encoder velocity readings
-    private KalmanFilter filter;
+    // Low-pass smoothing on measured RPM: 1.0 = raw (no smoothing), lower = smoother but slower
+    public static double FILTER_ALPHA = 1;
 
     // State tracking variables for RPM, motor power, and write deduplication
     private double targetRPM = 0.0;
@@ -58,7 +52,7 @@ public class flywheel {
 
     /**
      * Constructs the flywheel subsystem, sets motor direction/behavior, and initializes
-     * the PIDF controller, Kalman filter, and distance-to-RPM lookup table.
+     * the PIDF controller and distance-to-RPM lookup table.
      */
     public flywheel(DcMotorEx motor, LynxModule controlHub) {
         this.motor = motor;
@@ -70,7 +64,6 @@ public class flywheel {
 
         // Initialize control/filtering utilities and populate the LUT
         this.pidfController = new PIDFController(kP, kI, kD, kF);
-        this.filter = new KalmanFilter(Q, R, N);
         this.distanceToVelocityLUT = new InterpLUT();
         setupLookupTable();
     }
@@ -80,43 +73,43 @@ public class flywheel {
      */
     private void setupLookupTable() {
         distanceToVelocityLUT.add(43.3, 3100.0);
-        distanceToVelocityLUT.add(54.4, 3400.0);
+        distanceToVelocityLUT.add(50, 3200.0);
         distanceToVelocityLUT.add(71, 3200.0);
-        distanceToVelocityLUT.add(80, 3400.0);
+        distanceToVelocityLUT.add(80, 3200.0);
         distanceToVelocityLUT.createLUT();
     }
 
     /**
-     * Resets the encoder and clears controller/filter/output state at the start of an OpMode.
+     * Resets the encoder and clears controller/output state at the start of an OpMode.
      */
     public void init() {
         // Reset encoder counts and run without built-in SDK motor PID so custom control runs directly
         motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
-        // Reset PIDF integrator/derivative state, filter instance, and cached motor power
+        // Reset PIDF integrator/derivative state, RPM estimate, and cached motor power
         pidfController.reset();
-        filter = new KalmanFilter(Q, R, N);
+        currentRPM = 0.0;
         lastPowerOutput = -999.0;
     }
 
     /**
      * Match loop: clamps target distance to the calibrated LUT range and runs velocity control.
      */
-    public void loop(double distance) {
-        double clampedDistance = Range.clip(distance, 43.3, 72.0);
-        loopTargetRPM(distanceToVelocityLUT.get(clampedDistance));
+    public void loop(double distance, double offset) {
+        double clampedDistance = Range.clip(distance, 43.3, 80.0);
+        loopTargetRPM(distanceToVelocityLUT.get(clampedDistance)+offset);
     }
 
     /**
-     * Direct RPM loop using Homeostasis KalmanFilter + Bang-Bang Boost + SolversLib PIDF + 12V compensation.
+     * Direct RPM loop using low-pass filter + Bang-Bang Boost + SolversLib PIDF + 12V compensation.
      */
     public void loopTargetRPM(double rpm) {
         this.targetRPM = rpm;
 
-        // Convert encoder ticks/sec to raw RPM, then smooth with the Kalman filter
+        // Convert encoder ticks/sec to raw RPM, then smooth with a low-pass filter
         rawRPM = motor.getVelocity() * RPM_CONVERSION;
-        currentRPM = filter.estimate(rawRPM);
+        currentRPM += FILTER_ALPHA * (rawRPM - currentRPM);
 
         // Stop the flywheel if target RPM is zero or negative
         if (targetRPM <= 0.0) {
@@ -154,13 +147,12 @@ public class flywheel {
     }
 
     /**
-     * Stops the flywheel motor and resets targets, controller state, and filter.
+     * Stops the flywheel motor and resets targets, and controller state.
      */
     public void end() {
         targetRPM = 0.0;
         powerOutput = 0.0;
         pidfController.reset();
-        filter = new KalmanFilter(Q, R, N);
 
         // Avoid redundant setPower(0.0) calls if already stopped
         if (lastPowerOutput != 0.0) {

@@ -37,8 +37,8 @@ public class FlywheelPIDFTuner extends OpMode {
 
     // Tuning Parameters (Start with Kp/Ki/Kd = 0 and tune Kf first!)
     private double targetRPM = 2500.0;
-    private double kf = 0.000255; // ~1.0 / 6000 RPM starting point
-    private double kp = 0.0003;
+    private double kf = 0.0002; // ~1.0 / 6000 RPM starting point
+    private double kp = 0.0017;
     private double ki = 0.0;
     private double kd = 0.0;
 

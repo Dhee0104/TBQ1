@@ -34,6 +34,19 @@ public class teleop extends OpMode {
 
     List<LynxModule> allHubs;
 
+    double shooterOffset=0;
+    double angleOffset=0;
+    double goalX = -5;
+
+    // Aim points. TOP and BOTTOM are placeholders: set them from the real goal size
+    static final double GOAL_Y_TOP = -12;
+    static final double GOAL_Y_MIDDLE = -10;
+    static final double GOAL_Y_BOTTOM = -8;
+
+    // Gate only opens when the flywheel is within this many RPM of target
+    static final double RPM_TOLERANCE = 100;
+
+    double goalY = GOAL_Y_MIDDLE;
     private ElapsedTime loopTimer = new ElapsedTime();
     private ElapsedTime telemetryTimer = new ElapsedTime();
 
@@ -122,9 +135,16 @@ public class teleop extends OpMode {
         dt.loop(drive, strafe, turn, false);
 
         Pose2D robotPose = dt.getPose();
-        Pose2D goalPose = robotPose.getX(DistanceUnit.INCH) < 0
-                ? new Pose2D(DistanceUnit.INCH, -5, -5, AngleUnit.RADIANS, 0)
-                : new Pose2D(DistanceUnit.INCH, 5, -5, AngleUnit.RADIANS, 0);
+        double x = robotPose.getX(DistanceUnit.INCH);
+        if (x > 6) goalX = 12;
+        else if (x < -6) goalX = -12;
+
+        // Aim point depends on which tiles we're on (3 in. buffer at each boundary)
+        double y = robotPose.getY(DistanceUnit.INCH);
+        if (y > 27) goalY = GOAL_Y_BOTTOM;
+        else if (y < -27) goalY = GOAL_Y_TOP;
+        else if (Math.abs(y) < 21) goalY = GOAL_Y_MIDDLE;
+        Pose2D goalPose = new Pose2D(DistanceUnit.INCH, goalX, goalY, AngleUnit.RADIANS, 0);
 
 
 
@@ -133,13 +153,43 @@ public class teleop extends OpMode {
                 goalPose.getY(DistanceUnit.INCH) - robotPose.getY(DistanceUnit.INCH)
         );
 
-        shooter.loop(distance);
-        double current = intake.loop((gamepad1.left_trigger>.1) || (gamepad1.right_trigger>.1),false);
-        gate.loop(gamepad1.right_trigger>.5);
-        flowermech.loop(gamepad1.left_bumper);
-        double pos = tur.loop(robotPose, goalPose);
+        if(gamepad2.aWasPressed()){
+            shooterOffset -=50;
+        }
+        if(gamepad2.yWasPressed()){
+            shooterOffset +=50;
+        }
+        if(gamepad2.bWasPressed()){
+            shooterOffset =0;
+        }
 
-        gate.loop(gamepad1.right_trigger > .5);
+        if(gamepad2.leftBumperWasPressed() || gamepad1.dpadLeftWasPressed()){
+            angleOffset +=2;
+        }
+        if(gamepad2.rightBumperWasPressed() || gamepad1.dpadRightWasPressed()){
+            angleOffset -=2;
+        }
+
+        if( gamepad1.dpadUpWasPressed()){
+            dt.setPose(new Pose2D(DistanceUnit.INCH,-65,65,AngleUnit.RADIANS,0));
+        }
+        if(gamepad1.dpadDownWasPressed()){
+            dt.setPose(new Pose2D(DistanceUnit.INCH,-65,-65,AngleUnit.RADIANS,0));
+        }
+
+
+
+
+        shooter.loop(distance,shooterOffset );
+        double current = intake.loop(!(gamepad2.left_stick_button),gamepad2.left_stick_button);
+        flowermech.loop(gamepad1.left_bumper);
+
+        // Aim first, so the gate uses this loop's result
+        double pos = tur.loop(robotPose, goalPose,angleOffset);
+        boolean ready = tur.isTargetReachable() && shooter.isAtTargetRPM(RPM_TOLERANCE);
+        gate.loop(gamepad1.right_trigger > .5 && ready);
+
+
 
         // ==========================================
         // 2. TELEMETRY DASHBOARD (Throttled to 10Hz / every 100ms)
@@ -153,6 +203,9 @@ public class teleop extends OpMode {
             telemetry.addData("Goal X (in)", "%.1f", goalPose.getX(DistanceUnit.INCH));
             telemetry.addData("Goal Y (in)", "%.1f", goalPose.getY(DistanceUnit.INCH));
             telemetry.addData("Distance to Goal (in)", "%.1f", distance);
+            telemetry.addData("Ready To Shoot", ready);
+            telemetry.addData("Target RPM", "%.0f", shooter.getTargetRPM());
+            telemetry.addData("Current RPM", "%.0f", shooter.getCurrentRPM());
             telemetry.addData("Turret Current Angle", "%.1f deg", tur.getCurrentTargetAngle());
             telemetry.addData("Turret Current pos:", pos);
             telemetry.addData(" Current intake:", current);
@@ -171,5 +224,6 @@ public class teleop extends OpMode {
         tur.end();
         shooter.end();
         intake.loop(false, false);
+        dt.end();
     }
 }

@@ -305,17 +305,20 @@ public final class TuningOpModes {
         manager.register(metaForClass(OTOSHeadingOffsetTuner.class), new OTOSHeadingOffsetTuner(dvf));
         manager.register(metaForClass(OTOSPositionOffsetTuner.class), new OTOSPositionOffsetTuner(dvf));
 
-        FtcDashboard.getInstance().withConfigRoot(configRoot -> {
-            for (Class<?> c : Arrays.asList(
-                    AngularRampLogger.class,
-                    ForwardRampLogger.class,
-                    LateralRampLogger.class,
-                    ManualFeedforwardTuner.class,
-                    MecanumMotorDirectionDebugger.class,
-                    ManualFeedbackTuner.class
-            )) {
-                configRoot.putVariable(c.getSimpleName(), ReflectionConfig.createVariableFromClass(c));
-            }
-        });
+        FtcDashboard dashboard = FtcDashboard.getInstance();
+        if (dashboard != null) {
+            dashboard.withConfigRoot(configRoot -> {
+                for (Class<?> c : Arrays.asList(
+                        AngularRampLogger.class,
+                        ForwardRampLogger.class,
+                        LateralRampLogger.class,
+                        ManualFeedforwardTuner.class,
+                        MecanumMotorDirectionDebugger.class,
+                        ManualFeedbackTuner.class
+                )) {
+                    configRoot.putVariable(c.getSimpleName(), ReflectionConfig.createVariableFromClass(c));
+                }
+            });
+        }
     }
 }

@@ -6,66 +6,72 @@ import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
-import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-import org.firstinspires.ftc.teamcode.subsystems.flowermech;
-import org.firstinspires.ftc.teamcode.subsystems.turret;
-import org.firstinspires.ftc.teamcode.subsystems.flywheel;
-import org.firstinspires.ftc.teamcode.subsystems.intake;
-import org.firstinspires.ftc.teamcode.subsystems.gate;
 import org.firstinspires.ftc.teamcode.subsystems.drivetrain;
+import org.firstinspires.ftc.teamcode.subsystems.flywheel;
+import org.firstinspires.ftc.teamcode.subsystems.gate;
+import org.firstinspires.ftc.teamcode.subsystems.intake;
+import org.firstinspires.ftc.teamcode.subsystems.turret;
 
 import java.util.List;
+
+/*
+ * Shot data collection.
+ * D-pad up/down: RPM +/- 50. D-pad left/right: turret trim left/right 1 deg.
+ * LT: intake. RT: shoot (gate opens only when RPM is ready and turret can reach).
+ */
 @Config
 @TeleOp(name = "dataPoint", group = "Competition")
 public class dataPoint extends OpMode {
+
+    // Adjustable from the D-pad or FTC Dashboard
+    public static double targetFlywheelRpm = 3000.0;
+    public static double rpmTolerance = 100.0;
 
     private turret tur;
     private drivetrain dt;
     private gate gate;
     private flywheel shooter;
     private intake intake;
-    private flowermech flowermech;
 
-    List<LynxModule> allHubs;
+    private List<LynxModule> allHubs;
 
-    private ElapsedTime loopTimer = new ElapsedTime();
-    private ElapsedTime telemetryTimer = new ElapsedTime();
+    private final ElapsedTime loopTimer = new ElapsedTime();
+    private final ElapsedTime telemetryTimer = new ElapsedTime();
 
-    // Adjustable Flywheel Target RPM via D-pad
-    public static double targetFlywheelRpm = 3000.0;
+    private double goalX = -5;
+    private double angleOffset = 0;
 
-    // Debounce timers for D-pad button presses
-    private boolean lastDpadUp = false;
-    private boolean lastDpadDown = false;
+    // RPM at the moment the trigger was first pulled
+    private double shotStartRpm = 0;
+    private double shotStartDistance = 0;
+    private boolean wasShooting = false;
 
     @Override
     public void init() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+
         ServoImplEx tur1 = (ServoImplEx) hardwareMap.get(Servo.class, "tur1");
         ServoImplEx tur2 = (ServoImplEx) hardwareMap.get(Servo.class, "tur2");
         tur = new turret(tur1, tur2);
         tur.init();
 
         LynxModule controlHub = hardwareMap.get(LynxModule.class, "Control Hub");
-
-        DcMotorEx fly = hardwareMap.get(DcMotorEx.class, "fly");
-        shooter = new flywheel(fly, controlHub);
+        shooter = new flywheel(hardwareMap.get(DcMotorEx.class, "fly"), controlHub);
         shooter.init();
 
-        Servo gat = hardwareMap.get(Servo.class, "gate");
-        gate = new gate(gat);
+        gate = new gate(hardwareMap.get(Servo.class, "gate"));
+        gate.init();
 
-        DcMotorEx intk = hardwareMap.get(DcMotorEx.class, "in");
-        intake = new intake(intk);
+        intake = new intake(hardwareMap.get(DcMotorEx.class, "in"));
+        intake.init();
 
         dt = new drivetrain(hardwareMap);
         dt.init(new Pose2D(DistanceUnit.INCH, -48, 0, AngleUnit.RADIANS, Math.PI / 2));
@@ -75,89 +81,70 @@ public class dataPoint extends OpMode {
             module.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
         }
 
-        telemetry.addData("Status", "TeleOp Initialized & Ready");
+        telemetry.addData("Status", "dataPoint Initialized & Ready");
         telemetry.update();
     }
-
-    @Override
-    public void init_loop() {}
-
-    @Override
-    public void start() {}
 
     @Override
     public void loop() {
         double loopTimeMs = loopTimer.milliseconds();
         loopTimer.reset();
-        double loopHz = (loopTimeMs > 0) ? (1000.0 / loopTimeMs) : 0;
 
-        // Clear bulk cache ONCE at the start of the loop
         for (LynxModule hub : allHubs) {
             hub.clearBulkCache();
         }
 
-        // ==========================================
-        // 1. D-PAD RPM TUNING
-        // ==========================================
-        if (gamepad1.dpad_up && !lastDpadUp) {
-            targetFlywheelRpm += 50; // Increase RPM by 100
-        }
-        if (gamepad1.dpad_down && !lastDpadDown) {
-            targetFlywheelRpm = Math.max(0.0, targetFlywheelRpm - 50); // Decrease RPM by 100
-        }
-        lastDpadUp = gamepad1.dpad_up;
-        lastDpadDown = gamepad1.dpad_down;
+        // Tuning inputs
+        if (gamepad1.dpadUpWasPressed()) targetFlywheelRpm += 50;
+        if (gamepad1.dpadDownWasPressed()) targetFlywheelRpm = Math.max(0, targetFlywheelRpm - 50);
+        if (gamepad1.dpadLeftWasPressed()) angleOffset += 1;
+        if (gamepad1.dpadRightWasPressed()) angleOffset -= 1;
 
-        // ==========================================
-        // 2. DRIVETRAIN CONTROLS (GamePad 1)
-        // ==========================================
-        double drive = -gamepad1.left_stick_y;
-        double strafe = gamepad1.left_stick_x;
-        double turn = gamepad1.right_stick_x;
-
-        dt.loop(drive, strafe, turn, false);
-
+        dt.loop(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x, false);
         Pose2D robotPose = dt.getPose();
-        Pose2D goalPose = robotPose.getX(DistanceUnit.INCH) < 0
-                ? new Pose2D(DistanceUnit.INCH, -5, -5, AngleUnit.RADIANS, 0)
-                : new Pose2D(DistanceUnit.INCH, 5, -5, AngleUnit.RADIANS, 0);
+
+        // Buffer so the goal doesn't flip back and forth at x = 0
+        double x = robotPose.getX(DistanceUnit.INCH);
+        if (x > 6) goalX = 5;
+        else if (x < -6) goalX = -5;
+        Pose2D goalPose = new Pose2D(DistanceUnit.INCH, goalX, -5, AngleUnit.RADIANS, 0);
 
         double distance = Math.hypot(
-                goalPose.getX(DistanceUnit.INCH) - robotPose.getX(DistanceUnit.INCH),
-                goalPose.getY(DistanceUnit.INCH) - robotPose.getY(DistanceUnit.INCH)
-        );
+                goalX - x,
+                goalPose.getY(DistanceUnit.INCH) - robotPose.getY(DistanceUnit.INCH));
 
-        // ==========================================
-        // 3. SUBSYSTEM CONTROLS & AUTOMATION
-        // ==========================================
-        // Flywheel always runs at the target RPM set by D-pad
+        // Aim and spin up before deciding whether to open the gate
+        tur.loop(robotPose, goalPose, angleOffset);
         shooter.loopTargetRPM(targetFlywheelRpm);
-        intake.loop(gamepad1.left_trigger>.5 || gamepad1.right_trigger>.5,false);
-        gate.loop(gamepad1.right_trigger>.5);
 
+        boolean shooting = gamepad1.right_trigger > .5;
+        boolean ready = tur.isTargetReachable() && shooter.isAtTargetRPM(rpmTolerance);
 
-        // Turret tracking
-        double turretPos = tur.loop(robotPose, goalPose);
+        if (shooting && !wasShooting) {
+            shotStartRpm = shooter.getCurrentRPM();
+            shotStartDistance = distance;
+        }
+        wasShooting = shooting;
 
-        // ==========================================
-        // 4. TELEMETRY DASHBOARD (10Hz / 100ms)
-        // ==========================================
+        intake.loop(gamepad1.left_trigger > .5 || shooting, false);
+        gate.loop(shooting && ready);
+
+        // Numbers without format strings can be graphed in FTC Dashboard
         if (telemetryTimer.milliseconds() > 100) {
-            telemetry.addLine("=== MATCH TELEMETRY ===");
-            telemetry.addData("Robot X (in)", "%.1f", robotPose.getX(DistanceUnit.INCH));
-            telemetry.addData("Robot Y (in)", "%.1f", robotPose.getY(DistanceUnit.INCH));
-            telemetry.addData("Distance to Goal (in)", "%.1f", distance);
-
-            // Raw numbers (no format strings) appear as plottable checkboxes in FTC Dashboard
-            telemetry.addData("Target Flywheel RPM", targetFlywheelRpm);
-            telemetry.addData("Current Flywheel RPM", shooter.getCurrentRPM());
-            telemetry.addData("Current Flywheel RPM", shooter.getRawRPM());
-            telemetry.addData("Current power output", shooter.getPowerOutput());
-
-            telemetry.addData("Turret Current Angle", "%.1f deg", tur.getCurrentTargetAngle());
-
-            telemetry.addData("Loop Time", "%.2f ms (%.0f Hz)", loopTimeMs, loopHz);
-
+            telemetry.addData("Ready To Shoot", ready);
+            telemetry.addData("Distance to Goal", distance);
+            telemetry.addData("Target RPM", targetFlywheelRpm);
+            telemetry.addData("Filtered RPM", shooter.getCurrentRPM());
+            telemetry.addData("Raw RPM", shooter.getRawRPM());
+            telemetry.addData("Power Output", shooter.getPowerOutput());
+            telemetry.addData("Last Shot Distance", shotStartDistance);
+            telemetry.addData("Last Shot RPM", shotStartRpm);
+            telemetry.addData("Turret Trim", angleOffset);
+            telemetry.addData("Turret Angle", tur.getCurrentTargetAngle());
+            telemetry.addData("Robot X", x);
+            telemetry.addData("Robot Y", robotPose.getY(DistanceUnit.INCH));
+            telemetry.addData("Robot Heading", robotPose.getHeading(AngleUnit.DEGREES));
+            telemetry.addData("Loop ms", loopTimeMs);
             telemetry.update();
             telemetryTimer.reset();
         }
@@ -168,5 +155,6 @@ public class dataPoint extends OpMode {
         tur.end();
         shooter.end();
         intake.loop(false, false);
+        dt.end();
     }
 }

@@ -58,6 +58,10 @@ public class drivetrain {
         cachedHeadingRad = cachedPose.getHeading(AngleUnit.RADIANS);
     }
 
+    public void setPose(Pose2D pose){
+        pinpoint.setPosition(pose);
+    }
+
     public void loop(double drive, double strafe, double turn, boolean fieldCentric) {
         // 1. Update odometry sensor ONCE per loop cycle and cache the result
         pinpoint.update();

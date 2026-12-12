@@ -12,7 +12,7 @@ public class turretTest extends OpMode {
     private turret turret;
 
     // Virtual goal coordinates on the field (inches), starting relative to robot at (0,0)
-    private double testGoalX = -50;
+    private double testGoalX = 50;
     private double testGoalY = 0;
     private final double stepSize = 2.0; // Inches per D-pad press
 
@@ -77,6 +77,7 @@ public class turretTest extends OpMode {
         telemetry.addLine("=== TURRET STANDALONE TESTER ===");
         telemetry.addData("Robot Fixed Position", "0.0, 0.0 in (Heading: 0.0 deg)");
         telemetry.addData("Virtual Goal (X, Y)", "%.1f, %.1f in", testGoalX, testGoalY);
+        telemetry.addData("servo pos", turret.getServoPos());
 //        telemetry.addData("Calculated Target Angle", "%.1f deg", targetAngle);
         telemetry.addLine("----------------------------------------");
         telemetry.addLine("CONTROLS: D-Pad Up/Down   = Adjust Goal Y (+/-)");
